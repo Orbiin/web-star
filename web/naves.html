@@ -95,6 +95,13 @@ select.cs{height:40px;font-size:13px;max-width:360px;width:100%}
 .fl{font:11px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
 
 .wrap{max-width:1560px}
+.nmc{display:flex;align-items:center;gap:12px}
+.thumb{width:96px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:#08121b;flex:0 0 auto}
+.mob-only{display:none}
+table.lst td{vertical-align:middle}
+.thumb.ph{display:inline-block;border:1px dashed #24465a;background:#0b141c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60'%3E%3Cpolygon points='5,32 45,24 85,28 95,32 85,36 45,40' fill='%23506070'/%3E%3Cpolygon points='45,24 35,8 55,23' fill='%23405060'/%3E%3Cpolygon points='45,40 35,56 55,41' fill='%23405060'/%3E%3C/svg%3E") center/70% no-repeat}
+.more{display:block;margin:14px auto 0;min-height:44px;padding:0 22px;background:transparent;border:1px solid #1d5b69;color:var(--cy);border-radius:6px;font-family:inherit;font-size:14px;cursor:pointer}
+@media(max-width:760px){.mob-only{display:block}table.cards td.mk{display:none}.thumb{width:84px;height:50px}}
 .dash{display:grid;gap:16px;align-items:start;grid-template-columns:1fr}
 .ac-w{--ac:#ff9f43;--acr:255,159,67}.ac-s{--ac:#3fd6e8;--acr:63,214,232}.ac-p{--ac:#ffd23f;--acr:255,210,63}
 .ac-c{--ac:#5aa9ff;--acr:90,169,255}.ac-q{--ac:#b28cff;--acr:178,140,255}.ac-d{--ac:#ff6b5e;--acr:255,107,94}
@@ -197,8 +204,8 @@ table.cardsall tbody tr:first-child{background:rgba(63,214,232,.08)}
 <footer>Web privada y no oficial de la comunidad. Star Citizen es una marca de Cloud Imperium Rights LLC. Los precios provienen de <a href="https://uexcorp.space" target="_blank" rel="noopener">UEX Corp</a> y los aportan los jugadores. Estadísticas y componentes: <a href="https://api.star-citizen.wiki" target="_blank" rel="noopener">Star Citizen Wiki API</a>. El periodo del precio de alquiler no está confirmado en los datos.</footer>
 </div>
 <script>
-// true = muestra la foto de UEX en la ficha (enlazada desde su servidor). Revisa antes los derechos de las imágenes.
-const USE_PHOTOS = false;
+// true = muestra fotos de las naves enlazadas desde los servidores de UEX y de la wiki (no se copian). Son imágenes de Cloud Imperium: vale para una web privada entre amigos; si la web se hiciera pública o comercial, ponlo en false.
+const USE_PHOTOS = true;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => Number(n).toLocaleString('es-ES', {maximumFractionDigits: 0});
@@ -226,7 +233,7 @@ function msg(t) { $('out').innerHTML = '<p class="empty">' + t + '</p>'; }
 function table(list, what) {
   const rows = list.filter(sysOk);
   if (!rows.length) return '<p class="empty">' + what + '</p>';
-  return '<div class="scroll"><table class="cards cardsall" style="min-width:560px"><thead><tr><th>Terminal</th><th>Lugar</th><th>Precio (aUEC)</th><th>Dato</th></tr></thead><tbody>' +
+  return '<div class="scroll"><table class="cards cardsall" style="min-width:560px"><thead><tr><th>Terminal</th><th>Precio (aUEC)</th><th>Dato</th></tr></thead><tbody>' +
     rows.map(e => '<tr><td class="full nolabel" data-label="Terminal"><b>' + esc(e.terminal) + '</b><div class="m sm">' + esc([e.place, e.system].filter(Boolean).join(' · ')) + '</div></td><td class="n g" data-label="Precio (aUEC)"><b>' + fmt(e.price) + '</b></td><td data-label="Dato">' + dot(ageOf(e)) + '</td></tr>').join('') + '</tbody></table></div>';
 }
 
@@ -534,6 +541,11 @@ async function fillStats(s) {
     const d = s.wid && sd.ships[s.wid];
     SEL = {};
     put(d ? dash(d, s) : plain('No hay estadísticas detalladas de esta nave en la wiki.'));
+    if (USE_PHOTOS && d && d.image) {                 // foto de la wiki: respaldo de la de UEX, o la única si UEX no tiene
+      const pic = document.querySelector('.pic'), im = pic && pic.querySelector('img');
+      if (im) im.dataset.alt = d.image;
+      else if (pic) pic.insertAdjacentHTML('beforeend', '<img src="' + esc(d.image) + '" alt="" referrerpolicy="no-referrer" onerror="photoFail(this)">');
+    }
     if (d && token === STATS_TOKEN) bindCfg(d);
   } catch (e) { put(plain('No se pudieron cargar las estadísticas.')); }
 }
@@ -541,7 +553,7 @@ async function fillStats(s) {
 function renderDetail(s) {
   const dims = (s.size || []).filter(x => x > 0);
   const art = '<svg viewBox="0 0 360 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="a" cx="60%" cy="50%" r="60%"><stop offset="0" stop-color="#3fd6e8" stop-opacity=".4"/><stop offset="1" stop-color="#3fd6e8" stop-opacity="0"/></radialGradient></defs><rect width="360" height="170" fill="#08121b"/><rect width="360" height="170" fill="url(#a)"/><g transform="translate(70 40)"><ellipse cx="-4" cy="55" rx="34" ry="7" fill="#3fd6e8" opacity=".7"/><polygon points="0,55 90,40 175,47 215,55 175,63 90,70" fill="#aebfcb"/><polygon points="90,40 66,12 122,36" fill="#7e93a3"/><polygon points="90,70 66,98 122,74" fill="#6a7f8f"/></g></svg>';
-  const pic = USE_PHOTOS && s.photo ? '<img src="' + esc(s.photo) + '" alt="" referrerpolicy="no-referrer">' : art;
+  const pic = art + (USE_PHOTOS && s.photo ? '<img src="' + esc(s.photo) + '" alt="" referrerpolicy="no-referrer" onerror="photoFail(this)">' : '');
   const tile = (a, b) => '<div class="tile"><b>' + esc(b) + '</b><span>' + a + '</span></div>';
   $('out').innerHTML = '<div class="stack"><div><button class="back" id="back">← Volver a la lista</button></div>' +
     '<section class="card hero"><div class="pic">' + pic + '</div><div class="info2"><div class="m">' + esc(s.maker || '') + '</div><h1 style="margin:2px 0 6px;font-size:32px">' + esc(s.full || s.name) + '</h1>' +
@@ -553,6 +565,15 @@ function renderDetail(s) {
   $('back').addEventListener('click', () => { $('q').value = ''; render(); window.scrollTo(0, 0); });
 }
 
+let SHOW = 40;
+function photoFail(img) {            // si la foto falla: la de la wiki; si tampoco, queda la ilustración
+  const a = img.dataset.alt;
+  if (a && img.getAttribute('src') !== a) { img.dataset.alt = ''; img.src = a; }
+  else if (img.classList.contains('thumb')) img.outerHTML = PH;     // miniatura sin foto: silueta
+  else img.style.display = 'none';                                    // ficha: queda la ilustración
+}
+const PH = '<span class="thumb ph"></span>';
+const thumb = s => !USE_PHOTOS ? '' : !s.photo ? PH : '<img class="thumb" src="' + esc(s.photo) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="photoFail(this)">';
 function renderList() {
   const q = $('q').value.trim().toLowerCase(), mk = $('maker').value, tg = $('tag').value, sort = $('sort').value;
   let rows = DATA.ships.filter(s => (!q || ((s.full || '') + ' ' + (s.name || '') + ' ' + (s.maker || '')).toLowerCase().includes(q)) && (!mk || s.maker === mk) && (!tg || s.tags.includes(tg)))
@@ -561,8 +582,19 @@ function renderList() {
   if (sort === 'buy' || sort === 'rent') rows.sort((x, y) => key[sort](x) - key[sort](y));
   else if (sort === 'scu') rows.sort((x, y) => (y.s.scu || 0) - (x.s.scu || 0));
   if (!rows.length) return msg('No hay naves con estos filtros.');
-  $('out').innerHTML = '<section class="card"><div class="scroll"><table class="cards" style="min-width:860px"><thead><tr><th>Nave</th><th>Fabricante</th><th>SCU</th><th>Tripulación</th><th>Tipo</th><th>Compra desde</th><th>Alquiler desde</th></tr></thead><tbody>' +
-    rows.slice(0, 300).map(x => '<tr><td class="full nolabel" data-label="Nave"><button class="lk" data-pick="' + esc(x.s.full || x.s.name) + '">' + esc(x.s.full || x.s.name) + '</button><div class="m sm">' + esc(x.s.maker || '') + '</div></td><td class="n" data-label="SCU">' + (x.s.scu == null ? '—' : fmt(x.s.scu)) + '</td><td class="n" data-label="Tripulación">' + esc(x.s.crew || '—') + '</td><td class="m full" data-label="Tipo">' + esc((x.s.tags || []).slice(0, 3).join(', ')) + '</td><td data-label="Compra desde">' + priceCell(x.b) + '</td><td data-label="Alquiler desde">' + priceCell(x.r) + '</td></tr>').join('') + '</tbody></table></div></section>'; 
+  const body = rows.slice(0, SHOW).map(x => {
+    const s = x.s, name = s.full || s.name;
+    return '<tr><td class="full nolabel" data-label="Nave"><div class="nmc">' + thumb(s) + '<div><button class="lk" data-pick="' + esc(name) + '">' + esc(name) + '</button><div class="m sm mob-only">' + esc(s.maker || '') + '</div></div></div></td>' +
+      '<td class="mk" data-label="Fabricante">' + esc(s.maker || '—') + '</td>' +
+      '<td class="n" data-label="SCU">' + (s.scu == null ? '—' : fmt(s.scu)) + '</td>' +
+      '<td class="n" data-label="Tripulación">' + esc(s.crew || '—') + '</td>' +
+      '<td class="m full" data-label="Tipo">' + esc((s.tags || []).slice(0, 3).join(', ') || '—') + '</td>' +
+      '<td data-label="Compra desde">' + priceCell(x.b) + '</td>' +
+      '<td data-label="Alquiler desde">' + priceCell(x.r) + '</td></tr>';
+  }).join('');
+  $('out').innerHTML = '<section class="card"><div class="scroll"><table class="cards lst" style="min-width:900px"><thead><tr><th>Nave</th><th>Fabricante</th><th>SCU</th><th>Tripulación</th><th>Tipo</th><th>Compra desde</th><th>Alquiler desde</th></tr></thead><tbody>' + body + '</tbody></table></div></section>' +
+    (rows.length > SHOW ? '<button class="more" id="more">Mostrar más (' + fmt(rows.length - SHOW) + ' restantes)</button>' : '') +
+    '<p class="m" style="text-align:center;font-size:12px;margin:10px 0 0">' + fmt(rows.length) + ' naves</p>';
 }
 
 function render() {
@@ -587,9 +619,9 @@ async function init() {
   ['maker', 'tag', 'sys', 'sort'].forEach(k => { const v = load('sn_' + k, null); if (v !== null) $(k).value = v; });
   const qq = new URLSearchParams(location.search).get('q');
   if (qq) $('q').value = qq;
-  $('q').addEventListener('input', render);
-  ['maker', 'tag', 'sys', 'sort'].forEach(k => $(k).addEventListener('change', render));
-  $('out').addEventListener('click', ev => { const b = ev.target.closest('[data-pick]'); if (b) { $('q').value = b.dataset.pick; render(); window.scrollTo(0, 0); } });
+  $('q').addEventListener('input', () => { SHOW = 40; render(); });
+  ['maker', 'tag', 'sys', 'sort'].forEach(k => $(k).addEventListener('change', () => { SHOW = 40; render(); }));
+  $('out').addEventListener('click', ev => { if (ev.target.closest('#more')) { SHOW += 40; return render(); } const b = ev.target.closest('[data-pick]'); if (b) { $('q').value = b.dataset.pick; render(); window.scrollTo(0, 0); } });
   const v = META.game_versions && META.game_versions.live;
   $('info').innerHTML = (v ? 'Parche <b>' + esc(v) + '</b> · ' : '') + 'datos de hace <b>' + ageText(EXTRA) + '</b>';
   render();
