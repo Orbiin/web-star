@@ -79,6 +79,10 @@ a.chip:hover{border-color:var(--cy);color:#fff}
 .ck{width:22px;height:22px;accent-color:#4fd68a;flex:0 0 auto}
 .req{margin-left:auto;text-align:right;font-size:13px}.req b{display:block;font-size:15px}
 .note{font-size:12px;color:var(--mut);line-height:1.5}
+.ib{min-height:40px;padding:0 16px;background:transparent;border:1px solid #1d5b69;color:var(--cy);border-radius:6px;font-family:inherit;font-size:14px;cursor:pointer}
+.ib.p{background:var(--cy);color:#04202a;font-weight:700}
+.toast{padding:12px 14px;margin-top:8px;background:#0b141c;border:1px solid #1d6a45;border-left:4px solid var(--gr);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px}
+code{background:#10202c;padding:1px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px}
 .pool{margin-top:10px;padding-top:8px;border-top:1px dashed #24465a}
 </style>
 </head>
@@ -88,6 +92,20 @@ a.chip:hover{border-color:var(--cy);color:#fff}
 <h1>Blueprints</h1>
 <p class="sub">Qué fabrica cada plano, con qué materiales, y qué misión lo da.</p>
 <div class="stat" id="stat"></div>
+<section class="card ac-bp" id="imp" style="margin-bottom:16px"><div class="bd" style="padding:14px 18px">
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>Marcar desde el juego</b><span class="note">Lee tu Game.log en tu propio navegador; no se sube nada.</span><button class="ib" id="imp-toggle" style="margin-left:auto">Mostrar</button></div>
+<div id="imp-body" hidden>
+<p class="note" style="margin:10px 0">Carpeta del juego, normalmente <code>C:\Program Files\Roberts Space Industries\StarCitizen\LIVE</code>: contiene <code>Game.log</code> y la carpeta <code>logbackups</code> con las sesiones anteriores. Solo <b>añade</b> planos, nunca quita. Los registros antiguos se borran, así que los planos de hace mucho puede que no aparezcan.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<button class="ib p" id="imp-pick" hidden>Elegir carpeta LIVE</button>
+<button class="ib p" id="imp-dir">Elegir carpeta LIVE</button>
+<button class="ib" id="imp-files">Elegir archivos .log</button>
+<button class="ib" id="imp-saved" hidden>Actualizar desde la carpeta guardada</button>
+<label style="display:flex;gap:8px;align-items:center;margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--txt)" id="imp-wl" hidden><input type="checkbox" id="imp-watch" style="height:auto;width:auto"> Vigilar mientras juego (deja esta pestaña abierta)</label>
+</div>
+<input type="file" id="imp-dirin" webkitdirectory multiple hidden><input type="file" id="imp-filein" accept=".log,.txt" multiple hidden>
+<div id="imp-res" style="margin-top:12px"></div></div></div></section>
+<div id="toast" style="position:fixed;right:16px;bottom:16px;z-index:60;max-width:340px"></div>
 <div class="filters">
 <div><label for="q">Buscar</label><input id="q" placeholder="Nombre del plano…" style="width:240px" autocomplete="off"></div>
 <div><label for="ty">Tipo</label><select id="ty"><option value="">Todos</option></select></div>
@@ -111,7 +129,8 @@ const uniq = a => [...new Set(a.filter(x => x != null && x !== ''))].sort((x, y)
 const opts = (id, list) => list.forEach(v => $(id).insertAdjacentHTML('beforeend', '<option>' + esc(v) + '</option>'));
 const rankTxt = m => m.min && m.min[0] ? esc(m.min[0]) + ' <span class="m">(' + fmt(m.min[1] || 0) + ' pts)</span>' : '—';
 let BP = [], MS = [], BYID = {}, BYNAME = {}, SHOW = 40;
-let DONE = new Set(); try { DONE = new Set(JSON.parse(load('bp_done', '[]'))); } catch (e) {}
+let DONE = new Set(), AUTO = new Set(); try { DONE = new Set(JSON.parse(load('bp_done', '[]'))); AUTO = new Set(JSON.parse(load('bp_auto', '[]'))); } catch (e) {}
+const persist = () => { save('bp_done', JSON.stringify([...DONE])); save('bp_auto', JSON.stringify([...AUTO])); };
 const OPEN = new Set();
 const ingTxt = i => i.k === 'resource' ? esc(i.n) + ' ' + n2(i.scu || 0) + ' SCU' : esc(i.n) + ' ×' + fmt(i.q || 0);
 function link(m, b) { const e = {m, p: m.__p, n: m.__n}; return e; }
@@ -123,7 +142,7 @@ function render() {
     (!st || (st === 'done') === DONE.has(b.id)));
   if (so === 'time') list.sort((a, b) => (b.craft || 0) - (a.craft || 0)); else if (so === 'miss') list.sort((a, b) => (b.n_missions || 0) - (a.n_missions || 0));
   const total = BP.length, done = BP.filter(b => DONE.has(b.id)).length;
-  $('stat').innerHTML = '<span><b>' + fmt(done) + '</b> de ' + fmt(total) + ' desbloqueados</span><div class="bar"><i style="width:' + (total ? 100 * done / total : 0) + '%"></i></div><span class="m">' + fmt(list.length) + ' con estos filtros</span><span class="note">Se marcan a mano (se guardan en tu navegador). El marcado automático desde el juego aún no está disponible.</span>';
+  $('stat').innerHTML = '<span><b>' + fmt(done) + '</b> de ' + fmt(total) + ' desbloqueados</span><div class="bar"><i style="width:' + (total ? 100 * done / total : 0) + '%"></i></div><span class="m">' + fmt(list.length) + ' con estos filtros</span><span class="note">Se guardan en tu navegador. Márcalos a mano o impórtalos desde tu Game.log (panel de arriba).</span>';
   if (!list.length) { $('out').innerHTML = '<p class="empty">Ningún plano coincide con estos filtros.</p>'; return; }
   $('out').innerHTML = list.slice(0, SHOW).map(b => {
     const open = OPEN.has(b.id), ms = BYID[b.id] || BYNAME[(b.name || '').toLowerCase()] || [];
@@ -133,9 +152,146 @@ function render() {
         (ms.length ? ms.slice().sort((x, y) => (y.p || 0) - (x.p || 0)).slice(0, 25).map(e => '<div class="mrow"><b>' + esc(e.m.title) + '</b><span class="m">' + esc(e.m.giver || '') + ' · ' + esc(e.m.faction || '') + '</span><span class="chip a">Rango: ' + esc((e.m.min || [])[0] || '—') + ' (' + fmt((e.m.min || [])[1] || 0) + ')</span><span class="chip c">' + (e.p == null ? '?' : e.p) + ' % · 1 de ' + e.n + ' planos</span><a class="chip" href="misiones.html?q=' + encodeURIComponent(e.m.title) + '">Ver misión →</a></div>').join('') + (ms.length > 25 ? '<div class="note">… y ' + (ms.length - 25) + ' más</div>' : '')
           : '<div class="note" style="margin-top:6px">' + (b.n_missions ? 'La wiki indica ' + b.n_missions + ' misión(es), pero no he podido enlazarlas.' : 'Ninguna misión conocida da este plano.') + '</div>') + '</div>';
     }
-    return '<article class="item ac-bp"><div class="ih" data-open="' + esc(b.id) + '"><input type="checkbox" class="ck" data-ck="' + esc(b.id) + '"' + (DONE.has(b.id) ? ' checked' : '') + ' aria-label="Lo tengo desbloqueado"><h3>' + esc(b.name) + '</h3><span class="chip p">' + esc(b.label || b.type || '') + '</span><span class="m" style="font-size:13px">⏱ ' + esc(b.craft_label || '—') + '</span><span class="m" style="font-size:13px;margin-left:auto">' + (b.n_missions || 0) + ' misión(es) ' + (open ? '▲' : '▼') + '</span></div>' +
+    return '<article class="item ac-bp"><div class="ih" data-open="' + esc(b.id) + '"><input type="checkbox" class="ck" data-ck="' + esc(b.id) + '"' + (DONE.has(b.id) ? ' checked' : '') + ' aria-label="Lo tengo desbloqueado"><h3>' + esc(b.name) + '</h3>' + (AUTO.has(b.id) ? '<span class="chip g">detectado en el juego</span>' : '') + '<span class="chip p">' + esc(b.label || b.type || '') + '</span><span class="m" style="font-size:13px">⏱ ' + esc(b.craft_label || '—') + '</span><span class="m" style="font-size:13px;margin-left:auto">' + (b.n_missions || 0) + ' misión(es) ' + (open ? '▲' : '▼') + '</span></div>' +
       '<div class="chips">' + b.ing.map(i => '<span class="chip ' + (i.k === 'resource' ? 'c' : '') + '">' + ingTxt(i) + '</span>').join('') + '</div>' + det + '</article>';
   }).join('') + (list.length > SHOW ? '<button class="more" id="more">Mostrar más (' + fmt(list.length - SHOW) + ' restantes)</button>' : '');
+}
+
+// ---------- Importar desde el juego (Game.log) ----------
+// El juego escribe una línea cada vez que se desbloquea un plano:
+//   <fecha> [Notice] <SHUDEvent_OnNotification> Added notification "Received Blueprint: NOMBRE: " [n] to queue.
+// (en cliente en español: "Plano recibido: NOMBRE"). Se lee en el navegador, sin subir nada.
+const WATCH_MS = window.__WATCH_MS || 5000;
+const KNOWN = ['received blueprint', 'plano recibido', 'blueprint recibido'];
+const NOTE_RE = /Added notification "(.*?)" \[\d+\] to queue/;
+let IDX = new Map(), SAVED = null, WATCHFH = null, WATCHT = null, OFFSET = 0;
+const normN = s => String(s).toLowerCase().replace(/\u00a0/g, ' ').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, '');
+function buildIdx() { IDX = new Map(); BP.forEach(b => { const k = normN(b.name || ''); if (k) (IDX.get(k) || IDX.set(k, []).get(k)).push(b.id); }); }
+function matchName(n) {
+  const k = normN(n);
+  if (!k) return [];
+  if (IDX.has(k)) return IDX.get(k);
+  const cand = [];
+  IDX.forEach((ids, key) => { if (key.length > 4 && k.length > 4 && (key.startsWith(k) || k.startsWith(key))) cand.push(ids); });
+  return cand.length === 1 ? cand[0] : [];
+}
+function parseLine(line) {
+  if (line.indexOf('Added notification') < 0) return null;
+  const m = NOTE_RE.exec(line);
+  if (!m) return null;
+  const txt = m[1].replace(/\u00a0/g, ' ').trim().replace(/:\s*$/, ''), i = txt.indexOf(': ');
+  return i < 0 ? null : {pre: txt.slice(0, i).trim().toLowerCase(), name: txt.slice(i + 2).trim()};
+}
+async function scanFile(file, from, acc) {              // lee por trozos: un Game.log puede pesar cientos de MB
+  const CH = 16 * 1024 * 1024, dec = new TextDecoder('utf-8');
+  let pos = from || 0, rest = '';
+  const take = ln => { const r = parseLine(ln); if (r) { if (!acc.by.has(r.pre)) acc.by.set(r.pre, new Set()); acc.by.get(r.pre).add(r.name); } };
+  while (pos < file.size) {
+    const buf = await file.slice(pos, Math.min(pos + CH, file.size)).arrayBuffer();
+    pos += buf.byteLength;
+    const lines = (rest + dec.decode(buf, {stream: pos < file.size})).split('\n');
+    rest = lines.pop();
+    lines.forEach(take);
+  }
+  if (rest) take(rest);
+  return pos;
+}
+function myPrefixes() { let u = []; try { u = JSON.parse(load('bp_prefixes', '[]')); } catch (e) {} return KNOWN.concat(u); }
+function namesOf(acc) { const out = new Set(); myPrefixes().forEach(p => (acc.by.get(p) || []).forEach(n => out.add(n))); return [...out]; }
+function applyNames(names) {
+  const added = [], unk = []; let had = 0;
+  names.forEach(n => {
+    const ids = matchName(n);
+    if (!ids.length) { unk.push(n); return; }
+    ids.forEach(id => { if (DONE.has(id)) had++; else { DONE.add(id); AUTO.add(id); added.push(n); } });
+  });
+  persist(); render();
+  return {added, had, unk};
+}
+function toast(html) { const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = html; $('toast').appendChild(el); setTimeout(() => el.remove(), 9000); }
+function showResult(r, nFiles, acc) {
+  let h = '<div style="font-size:14px"><b>' + fmt(nFiles) + '</b> archivo(s) leídos · <b style="color:var(--gr)">' + fmt(r.added.length) + '</b> planos nuevos marcados · ' + fmt(r.had) + ' ya estaban marcados · <b>' + fmt(r.unk.length) + '</b> no reconocidos</div>';
+  if (r.added.length) h += '<div class="chips">' + r.added.slice(0, 40).map(n => '<span class="chip g">' + esc(n) + '</span>').join('') + (r.added.length > 40 ? '<span class="chip">+' + (r.added.length - 40) + ' más</span>' : '') + '</div>';
+  if (r.unk.length) h += '<details style="margin-top:10px"><summary class="note" style="cursor:pointer">Ver los ' + r.unk.length + ' que no he podido enlazar con un plano</summary><div class="chips">' + r.unk.slice(0, 120).map(n => '<span class="chip r">' + esc(n) + '</span>').join('') + '</div><p class="note">Si juegas con una traducción, algunos nombres pueden no coincidir con los de la wiki (inglés).</p></details>';
+  if (!namesOf(acc).length) {
+    const pre = [...acc.by.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 8);
+    h += '<p class="note" style="margin-top:10px">No he encontrado avisos de plano ("Received Blueprint" / "Plano recibido") en esos archivos.' + (pre.length ? ' Estos son los tipos de aviso que sí hay; si alguno es el de planos, púlsalo:' : ' Parece que no hay avisos en esos archivos: ¿es el Game.log de la carpeta LIVE?') + '</p><div class="chips">' + pre.map(p => '<button class="chip c" data-usepre="' + esc(p[0]) + '" style="cursor:pointer">' + esc(p[0]) + ' (' + p[1].size + ')</button>').join('') + '</div>';
+  }
+  $('imp-res').innerHTML = h;
+  $('imp-res').__acc = acc;
+}
+async function importFiles(files) {
+  const logs = files.filter(x => /\.log$/i.test(x.name) && !/\/(PTU|EPTU|TECH-PREVIEW)\//i.test(x.webkitRelativePath || ''));
+  const sel = logs.filter(x => !x.webkitRelativePath || x.name === 'Game.log' || /logbackups/i.test(x.webkitRelativePath));
+  if (!sel.length) { $('imp-res').innerHTML = '<p class="note">No he encontrado ningún archivo .log. Elige la carpeta LIVE (con Game.log y logbackups) o los archivos directamente.</p>'; return; }
+  const acc = {by: new Map()};
+  for (let i = 0; i < sel.length; i++) { $('imp-res').innerHTML = '<p class="note">Leyendo ' + (i + 1) + ' de ' + sel.length + ': ' + esc(sel[i].name) + '…</p>'; await scanFile(sel[i], 0, acc); }
+  showResult(applyNames(namesOf(acc)), sel.length, acc);
+}
+async function filesFromHandle(h, depth) {
+  const out = [];
+  for await (const [name, e] of h.entries()) {
+    if (e.kind === 'file' && name === 'Game.log') out.push({file: await e.getFile(), fh: e});
+    else if (e.kind === 'directory' && name.toLowerCase() === 'logbackups') for await (const [n2, e2] of e.entries()) { if (e2.kind === 'file' && /\.log$/i.test(n2)) out.push({file: await e2.getFile()}); }
+    else if (e.kind === 'directory' && name.toLowerCase() === 'live' && depth < 2) out.push(...await filesFromHandle(e, depth + 1));
+  }
+  return out;
+}
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open('schub', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbGet(k) { try { const d = await idb(); return await new Promise(res => { const q = d.transaction('h').objectStore('h').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); } catch (e) { return null; } }
+async function idbSet(k, v) { try { const d = await idb(); await new Promise(res => { const tx = d.transaction('h', 'readwrite'); tx.objectStore('h').put(v, k); tx.oncomplete = res; tx.onerror = res; }); } catch (e) {} }
+async function scanHandle(h) {
+  const list = await filesFromHandle(h, 0);
+  if (!list.length) { $('imp-res').innerHTML = '<p class="note">En esa carpeta no hay Game.log ni logbackups. Elige la carpeta LIVE.</p>'; return; }
+  const acc = {by: new Map()};
+  for (let i = 0; i < list.length; i++) { $('imp-res').innerHTML = '<p class="note">Leyendo ' + (i + 1) + ' de ' + list.length + '…</p>'; const end = await scanFile(list[i].file, 0, acc); if (list[i].fh) { WATCHFH = list[i].fh; OFFSET = end; } }
+  showResult(applyNames(namesOf(acc)), list.length, acc);
+  $('imp-wl').hidden = !WATCHFH;
+}
+async function watchTick() {
+  if (!WATCHFH) return;
+  try {
+    const f = await WATCHFH.getFile();
+    if (f.size < OFFSET) OFFSET = 0;                      // sesión nueva: el juego empezó un Game.log nuevo
+    if (f.size === OFFSET) return;
+    const acc = {by: new Map()};
+    OFFSET = await scanFile(f, OFFSET, acc);
+    const r = applyNames(namesOf(acc));
+    if (r.added.length) toast('<b>Plano desbloqueado</b><br>' + r.added.map(esc).join('<br>'));
+  } catch (e) { $('imp-watch').checked = false; clearInterval(WATCHT); WATCHT = null; toast('La vigilancia se detuvo: ' + esc(e.message || e)); }
+}
+function initImport() {
+  buildIdx();
+  const fsa = !!window.showDirectoryPicker;
+  $('imp-toggle').addEventListener('click', () => { const b = $('imp-body'); b.hidden = !b.hidden; $('imp-toggle').textContent = b.hidden ? 'Mostrar' : 'Ocultar'; });
+  $('imp-dir').addEventListener('click', async () => {
+    if (fsa) {
+      try { const h = await window.showDirectoryPicker({id: 'sc-live', mode: 'read'}); SAVED = h; await idbSet('live', h); $('imp-saved').hidden = false; await scanHandle(h); } catch (e) { if (e.name !== 'AbortError') $('imp-res').innerHTML = '<p class="note">No se pudo leer la carpeta: ' + esc(e.message) + '</p>'; }
+    } else $('imp-dirin').click();
+  });
+  $('imp-dirin').addEventListener('change', ev => importFiles([...ev.target.files]));
+  $('imp-files').addEventListener('click', () => $('imp-filein').click());
+  $('imp-filein').addEventListener('change', ev => importFiles([...ev.target.files]));
+  $('imp-saved').addEventListener('click', async () => {
+    try {
+      if (!SAVED) return;
+      if ((await SAVED.queryPermission({mode: 'read'})) !== 'granted' && (await SAVED.requestPermission({mode: 'read'})) !== 'granted') return;
+      await scanHandle(SAVED);
+    } catch (e) { $('imp-res').innerHTML = '<p class="note">No se pudo leer la carpeta guardada: ' + esc(e.message) + '. Vuelve a elegirla.</p>'; }
+  });
+  $('imp-watch').addEventListener('change', ev => {
+    if (WATCHT) { clearInterval(WATCHT); WATCHT = null; }
+    if (ev.target.checked) { WATCHT = setInterval(watchTick, WATCH_MS); toast('Vigilando el Game.log: los planos nuevos se marcan solos.'); }
+  });
+  $('imp-res').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-usepre]');
+    if (!b) return;
+    let u = []; try { u = JSON.parse(load('bp_prefixes', '[]')); } catch (e) {}
+    u.push(b.dataset.usepre); save('bp_prefixes', JSON.stringify([...new Set(u)]));
+    const acc = $('imp-res').__acc;
+    showResult(applyNames(namesOf(acc)), 0, acc);
+  });
+  if (fsa) { $('imp-dir').hidden = true; $('imp-pick').hidden = true; $('imp-dir').hidden = false; idbGet('live').then(h => { if (h) { SAVED = h; $('imp-saved').hidden = false; } }); }
 }
 
 async function init() {
@@ -147,6 +303,7 @@ async function init() {
     if (it.id) (BYID[it.id] = BYID[it.id] || []).push(e);
     else (BYNAME[(it.n || '').toLowerCase()] = BYNAME[(it.n || '').toLowerCase()] || []).push(e);
   })));
+  buildIdx(); initImport();
   opts('ty', uniq(BP.map(x => x.label || x.type))); opts('ig', uniq(BP.flatMap(x => x.ing.map(i => i.n))));
   ['q', 'ty', 'ig', 'st', 'so'].forEach(k => { const v = load('bp_' + k, null); if (v !== null) $(k).value = v; });
   const qq = new URLSearchParams(location.search).get('q'); if (qq) $('q').value = qq;
@@ -154,7 +311,7 @@ async function init() {
   ['ty', 'ig', 'st', 'so'].forEach(k => $(k).addEventListener('change', () => { SHOW = 40; render(); }));
   $('out').addEventListener('click', ev => {
     const ck = ev.target.closest('[data-ck]');
-    if (ck) { const id = ck.dataset.ck; if (ck.checked) DONE.add(id); else DONE.delete(id); save('bp_done', JSON.stringify([...DONE])); return render(); }
+    if (ck) { const id = ck.dataset.ck; if (ck.checked) DONE.add(id); else { DONE.delete(id); AUTO.delete(id); } persist(); return render(); }
     if (ev.target.closest('#more')) { SHOW += 40; return render(); }
     const h = ev.target.closest('[data-open]'); if (h) { const id = h.dataset.open; if (OPEN.has(id)) OPEN.delete(id); else OPEN.add(id); render(); }
   });
