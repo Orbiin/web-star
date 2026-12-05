@@ -93,6 +93,7 @@ a.chip:hover{border-color:var(--cy);color:#fff}
 <div><label for="sy">Sistema</label><select id="sy"><option value="">Todos</option></select></div>
 <div><label for="ty">Tipo</label><select id="ty"><option value="">Todos</option></select></div>
 <div><label for="il">Legalidad</label><select id="il"><option value="">Todas</option><option value="0">Legales</option><option value="1">Ilegales</option></select></div>
+<div><label for="ow">Planos</label><select id="ow"><option value="">Todos</option><option value="miss">Con alguno que me falta</option><option value="none">Ya los tengo todos</option></select></div>
 <div><label for="so">Ordenar por</label><select id="so"><option value="rank">Facción y rango</option><option value="name">Nombre</option><option value="pool">Más planos</option><option value="reward">Recompensa</option></select></div>
 <div id="myrep" hidden><label for="my">Mi rango en esta facción</label><select id="my"></select></div>
 <div id="canbox" hidden><label for="can">Solo las que puedo hacer</label><select id="can"><option value="">No</option><option value="1">Sí</option></select></div>
@@ -114,17 +115,18 @@ const uniq = a => [...new Set(a.filter(x => x != null && x !== ''))].sort((x, y)
 const opts = (id, list) => list.forEach(v => $(id).insertAdjacentHTML('beforeend', '<option>' + esc(v) + '</option>'));
 const rankTxt = m => m.min && m.min[0] ? esc(m.min[0]) + ' <span class="m">(' + fmt(m.min[1] || 0) + ' pts)</span>' : '—';
 let MS = [], LAD = {}, SHOW = 40; const OPEN = new Set();
+let DONE = new Set(); try { DONE = new Set(JSON.parse(load('bp_done', '[]'))); } catch (e) {}   // planos que ya tienes (de la página Blueprints)
 const myRep = fa => { const i = Number(load('rep_' + fa, -1)); const l = LAD[fa]; return l && i >= 0 && l[i] ? l[i][1] : null; };
 function render() {
-  ['q', 'fa', 'sy', 'ty', 'il', 'so'].forEach(k => save('ms_' + k, $(k).value));
-  const q = $('q').value.trim().toLowerCase(), fa = $('fa').value, sy = $('sy').value, ty = $('ty').value, il = $('il').value, so = $('so').value;
+  ['q', 'fa', 'sy', 'ty', 'il', 'ow', 'so'].forEach(k => save('ms_' + k, $(k).value));
+  const q = $('q').value.trim().toLowerCase(), fa = $('fa').value, sy = $('sy').value, ty = $('ty').value, il = $('il').value, ow = $('ow').value, so = $('so').value;
   const lad = fa ? LAD[fa] : null;
   $('myrep').hidden = !lad;
   if (lad) { $('my').innerHTML = '<option value="-1">Sin indicar</option>' + lad.map((r, i) => '<option value="' + i + '">' + esc(r[0]) + ' (' + fmt(r[1]) + ')</option>').join(''); $('my').value = load('rep_' + fa, '-1'); }
   $('canbox').hidden = !lad;
   const mine = fa ? myRep(fa) : null, can = lad && $('can').value === '1' && mine != null;
   let list = MS.filter(m => (!q || ((m.title || '') + ' ' + (m.giver || '') + ' ' + m.pools.map(p => p.items.map(i => i.n).join(' ')).join(' ')).toLowerCase().includes(q)) &&
-    (!fa || m.faction === fa) && (!sy || m.systems.includes(sy)) && (!ty || m.type === ty) && (!il || (il === '1') === m.illegal) && (!can || (m.min[1] || 0) <= mine));
+    (!fa || m.faction === fa) && (!sy || m.systems.includes(sy)) && (!ty || m.type === ty) && (!il || (il === '1') === m.illegal) && (!ow || (ow === 'miss') === m.pools.some(p => p.items.some(it => !DONE.has(it.id)))) && (!can || (m.min[1] || 0) <= mine));
   const cnt = m => m.pools.reduce((a, p) => a + p.items.length, 0);
   if (so === 'name') list.sort((a, b) => (a.title || '').localeCompare(b.title || '')); else if (so === 'pool') list.sort((a, b) => cnt(b) - cnt(a)); else if (so === 'reward') list.sort((a, b) => (b.reward[1] || b.reward[0] || 0) - (a.reward[1] || a.reward[0] || 0));
   $('stat').innerHTML = '<span><b>' + fmt(list.length) + '</b> misiones</span><span class="note">Un plano sale al azar de su lista: la probabilidad indicada es la de recibir uno de ellos.</span>';
@@ -132,7 +134,7 @@ function render() {
   $('out').innerHTML = list.slice(0, SHOW).map((m, i) => {
     const key = m.id || i, open = OPEN.has(key), ok = mine != null && (m.min[1] || 0) <= mine;
     const rw = m.reward[0] || m.reward[1] ? fmt(m.reward[0] || 0) + (m.reward[1] ? '–' + fmt(m.reward[1]) : '') + ' ' + esc(m.reward[2] || 'aUEC') : null;
-    const pools = m.pools.map(p => { const sh = open ? p.items : p.items.slice(0, 8); return '<div class="pool"><span class="chip c">' + (p.p == null ? '?' : p.p) + ' % de recibir 1 de ' + p.items.length + ' planos</span><div class="chips">' + sh.map(it => '<a class="chip" href="blueprints.html?q=' + encodeURIComponent(it.n || '') + '">' + esc(it.n) + '</a>').join('') + (!open && p.items.length > 8 ? '<span class="chip">+' + (p.items.length - 8) + ' más</span>' : '') + '</div></div>'; }).join('');
+    const pools = m.pools.map(p => { const sh = open ? p.items : p.items.slice(0, 8); return '<div class="pool"><span class="chip c">' + (p.p == null ? '?' : p.p) + ' % de recibir 1 de ' + p.items.length + ' planos</span><div class="chips">' + sh.map(it => '<a class="chip' + (DONE.has(it.id) ? ' g' : '') + '" href="blueprints.html?q=' + encodeURIComponent(it.n || '') + '">' + (DONE.has(it.id) ? '✓ ' : '') + esc(it.n) + '</a>').join('') + (!open && p.items.length > 8 ? '<span class="chip">+' + (p.items.length - 8) + ' más</span>' : '') + '</div></div>'; }).join('');
     return '<article class="item ac-ms"><div class="ih" data-open="' + esc(key) + '"><div><h3>' + esc(m.title) + '</h3><div class="m" style="font-size:13px">' + esc(m.giver || '') + ' · ' + esc(m.faction || '') + '</div></div>' +
       '<div class="req"><span class="m">Reputación necesaria</span><b>' + rankTxt(m) + '</b>' + (mine == null ? '' : ok ? '<span style="color:var(--gr)">✔ Cumples</span>' : '<span style="color:var(--rd)">✖ Te falta</span>') + '</div></div>' +
       '<div class="chips"><span class="chip p">' + esc(m.type || '—') + '</span>' + (m.illegal ? '<span class="chip r">Ilegal</span>' : '<span class="chip g">Legal</span>') + (m.combat ? '<span class="chip a">Combate</span>' : '') + m.systems.map(s => '<span class="chip c">' + esc(s) + '</span>').join('') + (rw ? '<span class="chip a">' + rw + '</span>' : '') + (m.prereq ? '<span class="chip a">Tiene requisitos previos</span>' : '') + (m.variants > 1 ? '<span class="chip">' + m.variants + ' variantes</span>' : '') + '</div>' + pools + '</article>';
@@ -143,10 +145,10 @@ async function init() {
   if (!d || !d.missions) { $('out').innerHTML = '<p class="empty">Los datos de misiones todavía no están disponibles. Se descargan con cada parche; inténtalo en un rato.</p>'; $('info').textContent = 'Sin datos'; return; }
   MS = d.missions; LAD = d.ladders || {};
   opts('fa', uniq(MS.map(m => m.faction))); opts('sy', uniq(MS.flatMap(m => m.systems))); opts('ty', uniq(MS.map(m => m.type)));
-  ['q', 'fa', 'sy', 'ty', 'il', 'so'].forEach(k => { const v = load('ms_' + k, null); if (v !== null) $(k).value = v; });
+  ['q', 'fa', 'sy', 'ty', 'il', 'ow', 'so'].forEach(k => { const v = load('ms_' + k, null); if (v !== null) $(k).value = v; });
   const qq = new URLSearchParams(location.search).get('q'); if (qq) $('q').value = qq;
   $('q').addEventListener('input', () => { SHOW = 40; render(); });
-  ['fa', 'sy', 'ty', 'il', 'so', 'can'].forEach(k => $(k).addEventListener('change', () => { SHOW = 40; render(); }));
+  ['fa', 'sy', 'ty', 'il', 'ow', 'so', 'can'].forEach(k => $(k).addEventListener('change', () => { SHOW = 40; render(); }));
   $('my').addEventListener('change', () => { save('rep_' + $('fa').value, $('my').value); render(); });
   $('out').addEventListener('click', ev => {
     if (ev.target.closest('#more')) { SHOW += 40; return render(); }
