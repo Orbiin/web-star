@@ -84,14 +84,93 @@ a.chip:hover{border-color:var(--cy);color:#fff}
 .toast{padding:12px 14px;margin-top:8px;background:#0b141c;border:1px solid #1d6a45;border-left:4px solid var(--gr);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px}
 code{background:#10202c;padding:1px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px}
 .pool{margin-top:10px;padding-top:8px;border-top:1px dashed #24465a}
+
+.wrap{max-width:1360px}
+/* ---------- héroe tipo plano técnico ---------- */
+.bphero{position:relative;overflow:hidden;margin-top:18px;border:1px solid #1d5b69;border-radius:14px;background:radial-gradient(circle at 85% 20%,rgba(79,214,138,.18),transparent 45%),linear-gradient(135deg,#0b2236,#071420 70%);box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.bphero::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(63,214,232,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(63,214,232,.10) 1px,transparent 1px),linear-gradient(rgba(63,214,232,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(63,214,232,.05) 1px,transparent 1px);background-size:80px 80px,80px 80px,16px 16px,16px 16px;mask-image:linear-gradient(90deg,#000 20%,transparent 85%)}
+.bphero svg.art{position:absolute;right:360px;top:0;height:100%;width:42%;opacity:.85}
+@media(max-width:1100px){.bphero svg.art{right:-10px;width:60%;opacity:.35}}
+.bphero .in{position:relative;display:flex;flex-wrap:wrap;gap:26px;align-items:center;justify-content:space-between;padding:32px 34px}
+.bphero h1{margin:8px 0 6px;font-size:44px;letter-spacing:.02em;text-shadow:0 0 28px rgba(79,214,138,.45)}
+.bphero p{margin:0;color:var(--mut);max-width:460px}
+.lab{font:11px 'JetBrains Mono',monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--gr)}
+.ringbox{display:flex;align-items:center;gap:18px;padding:16px 22px;border:1px solid rgba(79,214,138,.4);border-radius:14px;background:rgba(5,14,22,.72);backdrop-filter:blur(4px)}
+.ring{position:relative;width:104px;height:104px;flex:0 0 auto}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .rt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font:700 24px 'JetBrains Mono',monospace}.ring span{font-size:10px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
+.rstats b{display:block;font:700 28px 'JetBrains Mono',monospace;color:var(--gr)}.rstats span{font-size:13px;color:var(--mut)}
+/* ---------- barra de herramientas ---------- */
+.tools{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;padding:16px 18px;margin-top:16px}
+.tools label{margin:0 0 6px}
+.srch{position:relative;flex:1 1 260px;max-width:380px}
+.srch input{width:100%;padding-left:40px}
+.srch .sw{position:relative}
+.srch .mag{position:absolute;left:14px;top:50%;transform:translateY(-52%);color:var(--mut);font-size:18px;pointer-events:none}
+.seg{display:inline-flex;border:1px solid #1d5b69;border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;padding:0 16px;background:#08111a;border:0;border-right:1px solid #1d5b69;color:#b7c9d6;font-family:inherit;font-size:14px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:rgba(79,214,138,.18);color:#8fe3b3;font-weight:600}
+/* ---------- categorías ---------- */
+.types{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.tt{--ac:#4fd68a;--acr:79,214,138;display:flex;align-items:center;gap:10px;min-width:170px;padding:9px 12px;border-radius:10px;border:1px solid rgba(var(--acr),.3);background:linear-gradient(180deg,rgba(var(--acr),.08),#0b141c);color:var(--txt);font-family:inherit;text-align:left;cursor:pointer;transition:transform .15s,border-color .15s}
+.tt:hover{transform:translateY(-2px);border-color:var(--ac)}
+.tt.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac),0 6px 24px rgba(var(--acr),.25);background:linear-gradient(180deg,rgba(var(--acr),.22),#0b141c)}
+.tt .gl{flex:0 0 auto;width:30px;height:30px;border-radius:8px;background:var(--ac);color:#04202a;display:grid;place-items:center;font:700 14px 'JetBrains Mono',monospace}
+.tt .tx{min-width:0;flex:1}.tt b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tt small{font:11px 'JetBrains Mono',monospace;color:var(--mut)}
+.tt .mb{height:4px;border-radius:2px;background:rgba(255,255,255,.1);margin-top:5px;overflow:hidden}.tt .mb i{display:block;height:100%;background:var(--ac)}
+@media(max-width:760px){.types{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.tt{flex:0 0 auto}}
+/* ---------- tarjetas ---------- */
+.bgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));margin-top:6px}
+.bc{--ac:#4fd68a;--acr:79,214,138;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:12px;border:1px solid rgba(var(--acr),.32);border-top:3px solid var(--ac);background:linear-gradient(180deg,rgba(var(--acr),.10),#0a131b 55%);cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
+.bc:hover{transform:translateY(-3px);box-shadow:0 12px 34px rgba(var(--acr),.22);border-color:var(--ac)}
+.bc::after{content:attr(data-g);position:absolute;right:10px;bottom:-26px;font:800 110px/1 'Chakra Petch',sans-serif;color:rgba(var(--acr),.08);pointer-events:none}
+.bc.done{border-color:#2f9d62;box-shadow:inset 0 0 0 1px rgba(79,214,138,.35)}
+.bc .tp{display:flex;gap:12px;align-items:flex-start}
+.bc .ico{flex:0 0 auto;width:42px;height:42px;border-radius:10px;background:var(--ac);color:#04202a;display:grid;place-items:center;font:800 18px 'JetBrains Mono',monospace;box-shadow:0 0 16px rgba(var(--acr),.45)}
+.bc h3{margin:0;font-size:17px;line-height:1.25}.bc .sub{font:11px 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ac);margin-top:3px}
+.bc .tg{margin-left:auto;flex:0 0 auto;position:relative;width:46px;height:26px;margin:0}
+.bc .tg input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+.bc .tg i{position:absolute;inset:0;border-radius:13px;background:#16303d;border:1px solid #24465a;transition:.15s}
+.bc .tg i::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8aa0b2;transition:.15s}
+.bc .tg input:checked+i{background:rgba(79,214,138,.3);border-color:#2f9d62}.bc .tg input:checked+i::after{left:23px;background:#4fd68a;box-shadow:0 0 10px #4fd68a}
+.ings{display:flex;flex-wrap:wrap;gap:6px}
+.ing{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:14px;font-size:12px;background:#0d1a24;border:1px solid #24465a;color:#d6e4ee}
+.ing::before{content:'';width:7px;height:7px;border-radius:50%;background:#e8b04a}.ing.r::before{background:#3fd6e8}
+.ing b{font:600 12px 'JetBrains Mono',monospace;color:#fff}
+.bc .ft{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:var(--mut);margin-top:auto}
+.bc .ft b{color:var(--txt)}
+.pill{padding:3px 9px;border-radius:12px;font-size:11px;border:1px solid #1d6a45;color:#8fe3b3;background:rgba(79,214,138,.1)}
+.pill.d{border-color:#5a4318;color:#ffcf7a;background:rgba(255,180,58,.1)}
+/* ---------- ventana de detalle ---------- */
+.modal{position:fixed;inset:0;z-index:55;background:rgba(2,6,10,.84);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal[hidden]{display:none}
+.mbox{--ac:#4fd68a;--acr:79,214,138;width:min(820px,100%);max-height:92vh;overflow:auto;border-radius:14px;border:1px solid rgba(var(--acr),.5);border-top:4px solid var(--ac);background:linear-gradient(180deg,rgba(var(--acr),.12),#0b141c 38%)}
+.mh{display:flex;gap:14px;align-items:center;padding:22px 24px 14px}
+.mh .ico{width:56px;height:56px;border-radius:12px;background:var(--ac);color:#04202a;display:grid;place-items:center;font:800 24px 'JetBrains Mono',monospace;box-shadow:0 0 22px rgba(var(--acr),.5)}
+.mh h2{margin:0;font-size:26px}
+.mx{margin-left:auto;min-height:40px;min-width:40px;border:1px solid #1d5b69;background:transparent;color:var(--cy);border-radius:8px;font-size:18px;cursor:pointer}
+.mb2{padding:0 24px 24px}
+.stl{font:11px 'JetBrains Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--ac);margin:20px 0 8px}
+.kt{display:flex;flex-wrap:wrap;gap:10px}
+.kt div{flex:1 1 130px;padding:12px;border-radius:8px;background:rgba(var(--acr),.08);border:1px solid rgba(var(--acr),.28);border-left:3px solid var(--ac)}
+.kt b{display:block;font:600 20px 'JetBrains Mono',monospace}.kt span{font:10px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.ir{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #16303d}
+.ir .q{margin-left:auto;font:600 16px 'JetBrains Mono',monospace}
+.mm{padding:12px 0;border-top:1px solid #16303d}
+@media(max-width:760px){.modal{padding:0}.mbox{max-height:100dvh;height:100dvh;border-radius:0}.bphero h1{font-size:34px}.bphero .in{padding:24px 18px}.bphero svg.art{opacity:.35;width:100%}}
+/* ---------- panel del juego ---------- */
+#imp{border-style:dashed}
 </style>
 </head>
 <body>
 <div class="wrap">
 <div class="top"><span class="logo">SC HUB</span><span id="nav"></span><span class="info" id="info">Cargando…</span></div>
-<h1>Blueprints</h1>
-<p class="sub">Qué fabrica cada plano, con qué materiales, y qué misión lo da.</p>
-<div class="stat" id="stat"></div>
+<section class="bphero"><svg class="art" viewBox="0 0 600 260" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><g fill="none" stroke="#6fe3f2" stroke-opacity=".75" stroke-width="1.6"><path d="M40 150 L190 130 L420 118 L540 134 L420 160 L190 172 Z"/><path d="M190 130 L160 80 L250 124 M190 172 L160 220 L250 168"/><circle cx="470" cy="140" r="26"/><circle cx="470" cy="140" r="12" stroke-dasharray="3 4"/><path d="M40 150 H10 M540 134 H590" stroke-dasharray="5 5"/></g><g stroke="#4fd68a" stroke-opacity=".8" stroke-width="1.2" fill="none"><path d="M40 205 H540 M40 198 V212 M540 198 V212 M290 205 l-6 -4 v8 z"/><path d="M570 118 V172 M563 118 H577 M563 172 H577"/></g><g fill="#4fd68a" fill-opacity=".85" font-family="JetBrains Mono,monospace" font-size="11"><text x="250" y="224">500 mm</text><text x="578" y="148" transform="rotate(90 578 148)">120 mm</text></g></svg><div class="in">
+<div><div class="lab">● Taller de fabricación</div><h1>Blueprints</h1><p>Qué fabrica cada plano, con qué materiales, y qué misión lo da.</p></div>
+<div class="ringbox"><div class="ring"><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="#16303d" stroke-width="9"/><circle id="ringc" cx="52" cy="52" r="44" fill="none" stroke="#4fd68a" stroke-width="9" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="276.46" style="transition:stroke-dashoffset .6s"/></svg><div class="rt"><b id="rp">0%</b><span>listo</span></div></div>
+<div class="rstats"><b id="rn">0</b><span id="rt2">de 0 desbloqueados</span><div class="note" style="margin-top:6px">Se guardan en tu navegador</div></div></div></div></section>
 <section class="card ac-bp" id="imp" style="margin-bottom:16px"><div class="bd" style="padding:14px 18px">
 <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>Marcar desde el juego</b><span class="note">Lee tu Game.log en tu propio navegador; no se sube nada.</span><button class="ib" id="imp-toggle" style="margin-left:auto">Mostrar</button></div>
 <div id="imp-body" hidden>
@@ -105,18 +184,20 @@ code{background:#10202c;padding:1px 6px;border-radius:4px;font-family:'JetBrains
 </div>
 <input type="file" id="imp-dirin" webkitdirectory multiple hidden><input type="file" id="imp-filein" accept=".log,.txt" multiple hidden>
 <div id="imp-res" style="margin-top:12px"></div></div></div></section>
-<div id="toast" style="position:fixed;right:16px;bottom:16px;z-index:60;max-width:340px"></div>
-<div class="filters">
-<div><label for="q">Buscar</label><input id="q" placeholder="Nombre del plano…" style="width:240px" autocomplete="off"></div>
-<div><label for="ty">Tipo</label><select id="ty"><option value="">Todos</option></select></div>
+<div id="toast" style="position:fixed;right:16px;bottom:16px;z-index:70;max-width:340px"></div>
+<section class="card tools">
+<div class="srch"><label for="q">Buscar</label><div class="sw"><span class="mag">⌕</span><input id="q" placeholder="Nombre del plano…" autocomplete="off"></div></div>
+<div><label>Estado</label><div class="seg" id="seg"><button data-st="">Todos</button><button data-st="pend">Pendientes</button><button data-st="done">Desbloqueados</button></div></div>
 <div><label for="ig">Ingrediente</label><select id="ig"><option value="">Cualquiera</option></select></div>
-<div><label for="st">Estado</label><select id="st"><option value="">Todos</option><option value="pend">Pendientes</option><option value="done">Desbloqueados</option></select></div>
 <div><label for="so">Ordenar por</label><select id="so"><option value="name">Nombre</option><option value="time">Tiempo de fabricación</option><option value="miss">Más misiones</option></select></div>
-</div>
-<div id="out"><p class="empty">Cargando datos…</p></div>
+<div class="note" id="cnt" style="margin-left:auto"></div>
+</section>
+<div class="types" id="types" aria-label="Categorías"></div>
+<div class="bgrid" id="out"><p class="empty">Cargando datos…</p></div>
 <footer>Web privada y no oficial de la comunidad. Star Citizen es una marca de Cloud Imperium Rights LLC. Datos de la <a href="https://api.star-citizen.wiki" target="_blank" rel="noopener">Star Citizen Wiki API</a>.</footer>
 </div>
 <script>
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => Number(n).toLocaleString('es-ES', {maximumFractionDigits: 0});
@@ -128,35 +209,67 @@ async function get(n) { try { const r = await fetch('data/' + n, {cache: 'no-sto
 const uniq = a => [...new Set(a.filter(x => x != null && x !== ''))].sort((x, y) => String(x).localeCompare(String(y)));
 const opts = (id, list) => list.forEach(v => $(id).insertAdjacentHTML('beforeend', '<option>' + esc(v) + '</option>'));
 const rankTxt = m => m.min && m.min[0] ? esc(m.min[0]) + ' <span class="m">(' + fmt(m.min[1] || 0) + ' pts)</span>' : '—';
-let BP = [], MS = [], BYID = {}, BYNAME = {}, SHOW = 40;
+let BP = [], MS = [], BYID = {}, BYNAME = {}, SHOW = 36;
 let DONE = new Set(), AUTO = new Set(); try { DONE = new Set(JSON.parse(load('bp_done', '[]'))); AUTO = new Set(JSON.parse(load('bp_auto', '[]'))); } catch (e) {}
 const persist = () => { save('bp_done', JSON.stringify([...DONE])); save('bp_auto', JSON.stringify([...AUTO])); };
-const OPEN = new Set();
-const ingTxt = i => i.k === 'resource' ? esc(i.n) + ' ' + n2(i.scu || 0) + ' SCU' : esc(i.n) + ' ×' + fmt(i.q || 0);
-function link(m, b) { const e = {m, p: m.__p, n: m.__n}; return e; }
+let TY = load('bp_ty', ''), ST = load('bp_st', ''), IGV = load('bp_ig', ''), SOV = load('bp_so', 'name'), QV = load('bp_q', '');
+let OPENID = null;
+const GROUPS = [[/Helmet/i, 'Cascos', '#5ad1ff', '90,209,255', 'H'], [/Undersuit/i, 'Trajes base', '#7fb2ff', '127,178,255', 'U'], [/Backpack/i, 'Mochilas', '#4fd6c0', '79,214,192', 'B'],
+  [/Armor|Torso|Arms|Legs/i, 'Armadura', '#3fd6e8', '63,214,232', 'A'], [/Weapon|Gun|Missile|Bomb|Launcher|Grenade/i, 'Armas', '#ff9f43', '255,159,67', 'W'],
+  [/Salvage|Mining|Tool|Tractor|Scraper/i, 'Herramientas', '#ffd23f', '255,210,63', 'T'], [/Cargo|Container/i, 'Carga', '#d8b865', '216,184,101', 'C']];
+const grp = b => { const s = (b.type || '') + ' ' + (b.label || ''), g = GROUPS.find(x => x[0].test(s)); return g ? {n: g[1], c: g[2], r: g[3], i: g[4]} : {n: 'Otros', c: '#4fd68a', r: '79,214,138', i: '•'}; };
+const sty = g => '--ac:' + g.c + ';--acr:' + g.r;
+const ingChip = i => '<span class="ing' + (i.k === 'resource' ? ' r' : '') + '">' + esc(i.n) + ' <b>' + (i.k === 'resource' ? n2(i.scu || 0) + ' SCU' : '×' + fmt(i.q || 0)) + '</b></span>';
+const missOf = b => BYID[b.id] || BYNAME[(b.name || '').toLowerCase()] || [];
+const TR = {'Weapon Gun': 'Armas de nave', 'Arms (Armor)': 'Brazos', 'Legs (Armor)': 'Piernas', 'Torso (Armor)': 'Torso', 'Helmet': 'Cascos', 'Backpack': 'Mochilas', 'Undersuit': 'Trajes base', 'Scraper Module': 'Módulos de salvamento'};
+const tlab = b => b.label || b.type || 'Otros';
+const tshow = k => TR[k] || k;
 
-function render() {
-  ['q', 'ty', 'ig', 'st', 'so'].forEach(k => save('bp_' + k, $(k).value));
-  const q = $('q').value.trim().toLowerCase(), ty = $('ty').value, ig = $('ig').value, st = $('st').value, so = $('so').value;
-  let list = BP.filter(b => (!q || (b.name || '').toLowerCase().includes(q)) && (!ty || b.label === ty) && (!ig || b.ing.some(i => i.n === ig)) &&
-    (!st || (st === 'done') === DONE.has(b.id)));
-  if (so === 'time') list.sort((a, b) => (b.craft || 0) - (a.craft || 0)); else if (so === 'miss') list.sort((a, b) => (b.n_missions || 0) - (a.n_missions || 0));
-  const total = BP.length, done = BP.filter(b => DONE.has(b.id)).length;
-  $('stat').innerHTML = '<span><b>' + fmt(done) + '</b> de ' + fmt(total) + ' desbloqueados</span><div class="bar"><i style="width:' + (total ? 100 * done / total : 0) + '%"></i></div><span class="m">' + fmt(list.length) + ' con estos filtros</span><span class="note">Se guardan en tu navegador. Márcalos a mano o impórtalos desde tu Game.log (panel de arriba).</span>';
-  if (!list.length) { $('out').innerHTML = '<p class="empty">Ningún plano coincide con estos filtros.</p>'; return; }
-  $('out').innerHTML = list.slice(0, SHOW).map(b => {
-    const open = OPEN.has(b.id), ms = BYID[b.id] || BYNAME[(b.name || '').toLowerCase()] || [];
-    let det = '';
-    if (open) {
-      det = '<div style="margin-top:10px">' + (b.default ? '<div class="chip g">Disponible de serie</div>' : '') +
-        (ms.length ? ms.slice().sort((x, y) => (y.p || 0) - (x.p || 0)).slice(0, 25).map(e => '<div class="mrow"><b>' + esc(e.m.title) + '</b><span class="m">' + esc(e.m.giver || '') + ' · ' + esc(e.m.faction || '') + '</span><span class="chip a">Rango: ' + esc((e.m.min || [])[0] || '—') + ' (' + fmt((e.m.min || [])[1] || 0) + ')</span><span class="chip c">' + (e.p == null ? '?' : e.p) + ' % · 1 de ' + e.n + ' planos</span><a class="chip" href="misiones.html?q=' + encodeURIComponent(e.m.title) + '">Ver misión →</a></div>').join('') + (ms.length > 25 ? '<div class="note">… y ' + (ms.length - 25) + ' más</div>' : '')
-          : '<div class="note" style="margin-top:6px">' + (b.n_missions ? 'La wiki indica ' + b.n_missions + ' misión(es), pero no he podido enlazarlas.' : 'Ninguna misión conocida da este plano.') + '</div>') + '</div>';
-    }
-    return '<article class="item ac-bp"><div class="ih" data-open="' + esc(b.id) + '"><input type="checkbox" class="ck" data-ck="' + esc(b.id) + '"' + (DONE.has(b.id) ? ' checked' : '') + ' aria-label="Lo tengo desbloqueado"><h3>' + esc(b.name) + '</h3>' + (AUTO.has(b.id) ? '<span class="chip g">detectado en el juego</span>' : '') + '<span class="chip p">' + esc(b.label || b.type || '') + '</span><span class="m" style="font-size:13px">⏱ ' + esc(b.craft_label || '—') + '</span><span class="m" style="font-size:13px;margin-left:auto">' + (b.n_missions || 0) + ' misión(es) ' + (open ? '▲' : '▼') + '</span></div>' +
-      '<div class="chips">' + b.ing.map(i => '<span class="chip ' + (i.k === 'resource' ? 'c' : '') + '">' + ingTxt(i) + '</span>').join('') + '</div>' + det + '</article>';
-  }).join('') + (list.length > SHOW ? '<button class="more" id="more">Mostrar más (' + fmt(list.length - SHOW) + ' restantes)</button>' : '');
+function filtered() {
+  const q = QV.trim().toLowerCase();
+  let list = BP.filter(b => (!q || (b.name || '').toLowerCase().includes(q)) && (!TY || tlab(b) === TY) && (!IGV || b.ing.some(i => i.n === IGV)) && (!ST || (ST === 'done') === DONE.has(b.id)));
+  if (SOV === 'time') list.sort((a, b) => (b.craft || 0) - (a.craft || 0)); else if (SOV === 'miss') list.sort((a, b) => (b.n_missions || 0) - (a.n_missions || 0));
+  return list;
 }
-
+function renderTop() {
+  const total = BP.length, done = BP.filter(b => DONE.has(b.id)).length, pct = total ? done / total : 0;
+  $('ringc').style.strokeDashoffset = 276.46 * (1 - pct);
+  $('rp').textContent = Math.round(pct * 100) + '%'; $('rn').textContent = fmt(done); $('rt2').textContent = 'de ' + fmt(total) + ' desbloqueados';
+  const cats = new Map();
+  BP.forEach(b => { const k = tlab(b); const c = cats.get(k) || {g: grp(b), t: 0, d: 0}; c.t++; if (DONE.has(b.id)) c.d++; cats.set(k, c); });
+  $('types').innerHTML = '<button class="tt' + (!TY ? ' on' : '') + '" data-ty="" style="--ac:#4fd68a;--acr:79,214,138"><span class="gl">★</span><span class="tx"><b>Todos</b><small>' + fmt(done) + ' / ' + fmt(total) + '</small><div class="mb"><i style="width:' + 100 * pct + '%"></i></div></span></button>' +
+    [...cats.entries()].sort((a, b) => b[1].t - a[1].t).map(([k, c]) => '<button class="tt' + (TY === k ? ' on' : '') + '" data-ty="' + esc(k) + '" style="' + sty(c.g) + '"><span class="gl">' + c.g.i + '</span><span class="tx"><b>' + esc(tshow(k)) + '</b><small>' + c.d + ' / ' + c.t + '</small><div class="mb"><i style="width:' + (c.t ? 100 * c.d / c.t : 0) + '%"></i></div></span></button>').join('');
+  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.st === ST));
+}
+function card(b) {
+  const g = grp(b), done = DONE.has(b.id), n = (missOf(b).length) || b.n_missions || 0;
+  return '<article class="bc' + (done ? ' done' : '') + '" style="' + sty(g) + '" data-g="' + esc(g.i) + '" data-open="' + esc(b.id) + '"><div class="tp"><span class="ico">' + g.i + '</span><div><h3>' + esc(b.name) + '</h3><div class="sub">' + esc(tshow(tlab(b))) + (b.grade ? ' · grado ' + esc(b.grade) : '') + '</div></div>' +
+    '<label class="tg" title="Lo tengo desbloqueado"><input type="checkbox" data-ck="' + esc(b.id) + '"' + (done ? ' checked' : '') + ' aria-label="Lo tengo desbloqueado"><i></i></label></div>' +
+    '<div class="ings">' + b.ing.map(ingChip).join('') + '</div>' +
+    '<div class="ft"><span>⏱ <b>' + esc(b.craft_label || '—') + '</b></span><span><b>' + n + '</b> misión(es)</span>' + (b.default ? '<span class="pill">De serie</span>' : '') + (AUTO.has(b.id) ? '<span class="pill">detectado en el juego</span>' : '') + (done && !AUTO.has(b.id) ? '<span class="pill d">marcado a mano</span>' : '') + '</div></article>';
+}
+function render() {
+  [['bp_q', QV], ['bp_ty', TY], ['bp_st', ST], ['bp_ig', IGV], ['bp_so', SOV]].forEach(x => save(x[0], x[1]));
+  renderTop();
+  const list = filtered();
+  $('cnt').textContent = fmt(list.length) + ' planos con estos filtros';
+  $('out').innerHTML = list.length ? list.slice(0, SHOW).map(card).join('') + (list.length > SHOW ? '<button class="more" id="more" style="grid-column:1/-1">Mostrar más (' + fmt(list.length - SHOW) + ' restantes)</button>' : '') : '<p class="empty" style="grid-column:1/-1">Ningún plano coincide con estos filtros.</p>';
+  if (OPENID) detail(OPENID);
+}
+function detail(id) {
+  const b = BP.find(x => x.id === id); if (!b) return;
+  OPENID = id;
+  const g = grp(b), ms = missOf(b).slice().sort((x, y) => (y.p || 0) - (x.p || 0)), done = DONE.has(id);
+  let el = $('dmodal');
+  if (!el) { document.body.insertAdjacentHTML('beforeend', '<div id="dmodal" class="modal" hidden><div class="mbox" role="dialog" aria-modal="true"></div></div>'); el = $('dmodal'); el.addEventListener('click', ev => { if (ev.target === el || ev.target.closest('.mx')) { OPENID = null; el.hidden = true; document.body.style.overflow = ''; return; } const t = ev.target.closest('[data-tog]'); if (t) { const i = t.dataset.tog; if (DONE.has(i)) { DONE.delete(i); AUTO.delete(i); } else DONE.add(i); persist(); render(); } }); document.addEventListener('keydown', e => { if (e.key === 'Escape' && OPENID) { OPENID = null; el.hidden = true; document.body.style.overflow = ''; } }); }
+  const bx = el.querySelector('.mbox'); bx.setAttribute('style', sty(g));
+  bx.innerHTML = '<div class="mh"><span class="ico">' + g.i + '</span><div><div class="lab" style="color:var(--ac)">' + esc(tshow(tlab(b))) + (b.grade ? ' · grado ' + esc(b.grade) : '') + '</div><h2>' + esc(b.name) + '</h2></div><button class="mx" aria-label="Cerrar">✕</button></div><div class="mb2">' +
+    '<div class="kt"><div><b>' + esc(b.craft_label || '—') + '</b><span>Tiempo de fabricación</span></div><div><b>' + b.ing.length + '</b><span>Ingredientes</span></div><div><b>' + (ms.length || b.n_missions || 0) + '</b><span>Misiones que lo dan</span></div></div>' +
+    '<button class="ib ' + (done ? '' : 'p') + '" data-tog="' + esc(id) + '" style="margin-top:14px">' + (done ? '✔ Desbloqueado · pulsa para quitarlo' : 'Marcar como desbloqueado') + '</button>' + (b.default ? ' <span class="pill" style="margin-left:8px">Disponible de serie</span>' : '') + (AUTO.has(id) ? ' <span class="pill" style="margin-left:8px">detectado en el juego</span>' : '') +
+    '<div class="stl">Ingredientes</div>' + b.ing.map(i => '<div class="ir">' + ingChip({n: i.n, k: i.k, scu: 0, q: 0}).replace(/<b>.*?<\/b>/, '') + '<span class="m" style="font-size:12px">' + (i.k === 'resource' ? 'recurso' : 'objeto') + '</span><span class="q">' + (i.k === 'resource' ? n2(i.scu || 0) + ' SCU' : '×' + fmt(i.q || 0)) + '</span></div>').join('') +
+    '<div class="stl">Misiones que dan este plano</div>' + (ms.length ? ms.slice(0, 30).map(e => '<div class="mm"><b>' + esc(e.m.title) + '</b> <span class="m" style="font-size:13px">' + esc(e.m.giver || '') + ' · ' + esc(e.m.faction || '') + '</span><div class="chips"><span class="chip a">Rango: ' + esc((e.m.min || [])[0] || '—') + ' (' + fmt((e.m.min || [])[1] || 0) + ')</span><span class="chip c">' + (e.p == null ? '?' : e.p) + ' % · 1 de ' + e.n + ' planos</span>' + (e.m.illegal ? '<span class="chip r">Ilegal</span>' : '') + '<a class="chip" href="misiones.html?q=' + encodeURIComponent(e.m.title) + '">Ver misión →</a></div></div>').join('') + (ms.length > 30 ? '<div class="note">… y ' + (ms.length - 30) + ' más</div>' : '') : '<div class="note">' + (b.n_missions ? 'La wiki indica ' + b.n_missions + ' misión(es), pero no he podido enlazarlas.' : 'Ninguna misión conocida da este plano.') + '</div>') + '</div>';
+  el.hidden = false; document.body.style.overflow = 'hidden';
+}
 // ---------- Importar desde el juego (Game.log) ----------
 // El juego escribe una línea cada vez que se desbloquea un plano:
 //   <fecha> [Notice] <SHUDEvent_OnNotification> Added notification "Received Blueprint: NOMBRE: " [n] to queue.
@@ -296,7 +409,7 @@ function initImport() {
 
 async function init() {
   const [b, m] = await Promise.all([get('blueprints.json'), get('missions.json')]);
-  if (!b || !b.blueprints) { $('out').innerHTML = '<p class="empty">Los datos de blueprints todavía no están disponibles. Se descargan con cada parche; inténtalo en un rato.</p>'; $('info').textContent = 'Sin datos'; return; }
+  if (!b || !b.blueprints) { $('out').innerHTML = '<p class="empty" style="grid-column:1/-1">Los datos de blueprints todavía no están disponibles. Se descargan con cada parche; inténtalo en un rato.</p>'; $('info').textContent = 'Sin datos'; return; }
   BP = b.blueprints; MS = (m && m.missions) || [];
   MS.forEach(mi => mi.pools.forEach(pl => pl.items.forEach(it => {
     const e = {m: mi, p: pl.p, n: pl.items.length};
@@ -304,16 +417,19 @@ async function init() {
     else (BYNAME[(it.n || '').toLowerCase()] = BYNAME[(it.n || '').toLowerCase()] || []).push(e);
   })));
   buildIdx(); initImport();
-  opts('ty', uniq(BP.map(x => x.label || x.type))); opts('ig', uniq(BP.flatMap(x => x.ing.map(i => i.n))));
-  ['q', 'ty', 'ig', 'st', 'so'].forEach(k => { const v = load('bp_' + k, null); if (v !== null) $(k).value = v; });
-  const qq = new URLSearchParams(location.search).get('q'); if (qq) $('q').value = qq;
-  $('q').addEventListener('input', () => { SHOW = 40; render(); });
-  ['ty', 'ig', 'st', 'so'].forEach(k => $(k).addEventListener('change', () => { SHOW = 40; render(); }));
+  opts('ig', uniq(BP.flatMap(x => x.ing.map(i => i.n))));
+  const qq = new URLSearchParams(location.search).get('q'); if (qq) { QV = qq; TY = ''; ST = ''; IGV = ''; }
+  $('q').value = QV; $('ig').value = IGV; $('so').value = SOV;
+  $('q').addEventListener('input', ev => { QV = ev.target.value; SHOW = 36; render(); });
+  $('ig').addEventListener('change', ev => { IGV = ev.target.value; SHOW = 36; render(); });
+  $('so').addEventListener('change', ev => { SOV = ev.target.value; SHOW = 36; render(); });
+  $('seg').addEventListener('click', ev => { const t = ev.target.closest('[data-st]'); if (t) { ST = t.dataset.st; SHOW = 36; render(); } });
+  $('types').addEventListener('click', ev => { const t = ev.target.closest('[data-ty]'); if (t) { TY = t.dataset.ty; SHOW = 36; render(); } });
+  $('out').addEventListener('change', ev => { const ck = ev.target.closest('[data-ck]'); if (!ck) return; const id = ck.dataset.ck; if (ck.checked) DONE.add(id); else { DONE.delete(id); AUTO.delete(id); } persist(); render(); });
   $('out').addEventListener('click', ev => {
-    const ck = ev.target.closest('[data-ck]');
-    if (ck) { const id = ck.dataset.ck; if (ck.checked) DONE.add(id); else { DONE.delete(id); AUTO.delete(id); } persist(); return render(); }
-    if (ev.target.closest('#more')) { SHOW += 40; return render(); }
-    const h = ev.target.closest('[data-open]'); if (h) { const id = h.dataset.open; if (OPEN.has(id)) OPEN.delete(id); else OPEN.add(id); render(); }
+    if (ev.target.closest('.tg')) return;
+    if (ev.target.closest('#more')) { SHOW += 36; return render(); }
+    const c = ev.target.closest('[data-open]'); if (c) detail(c.dataset.open);
   });
   $('info').innerHTML = fmt(BP.length) + ' planos · versión ' + esc((b.generated_at || '').slice(0, 10));
   render();
