@@ -14,7 +14,7 @@
     }
     el.innerHTML = L.map(function (x) { return '<a class="nl' + (x[0] === f ? ' on' : '') + '" href="' + x[1] + '">' + x[2] + '</a>'; }).join('');
     var on = el.querySelector('.on');
-    if (on && on.scrollIntoView) on.scrollIntoView({inline: 'center', block: 'nearest'});
+    if (on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;   // solo el menú, no la página
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
