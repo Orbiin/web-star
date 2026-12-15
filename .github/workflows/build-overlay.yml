@@ -1,0 +1,45 @@
+name: Construir el overlay (Windows)
+
+# Genera SC-HUB-Overlay.exe (programa portable, sin instalador) y lo deja en
+# Releases -> "SC HUB Overlay". Se ejecuta a mano (Run workflow) o al cambiar algo en overlay/.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["overlay/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: overlay
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+      - name: Construir el .exe
+        run: npx electron-builder --win portable --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Guardar como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: SC-HUB-Overlay
+          path: overlay/dist/SC-HUB-Overlay.exe
+          retention-days: 90
+      - name: Publicar en Releases (enlace de descarga fijo)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view overlay-latest >/dev/null 2>&1 || gh release create overlay-latest --title "SC HUB Overlay" --notes "Programa para Windows que abre la web encima del juego. Descarga SC-HUB-Overlay.exe."
+          gh release upload overlay-latest dist/SC-HUB-Overlay.exe --clobber
