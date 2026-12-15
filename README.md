@@ -18,6 +18,9 @@ Se publica con GitHub Pages y se actualiza sola.
 | Minería | Dónde aparece cada mineral, probabilidad y calidad | Star Citizen Wiki API |
 | Eventos | Guías escritas por nosotros | Archivos de `web/guias` |
 
+## Overlay dentro del juego (Windows)
+En `overlay/` hay un programa que abre esta web encima del juego con un atajo de teclado (`Ctrl+Alt+H`). Se construye desde GitHub (**Actions → Construir el overlay (Windows)**) y se descarga de **Releases**. Instrucciones, atajos y requisitos en `overlay/LEEME.md`.
+
 ## Cuándo se actualiza
 
 - **Precios de comercio:** cada 15 minutos (GitHub puede retrasarlo unos minutos).
