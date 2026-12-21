@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>SC HUB Overlay · Ajustes</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#060b11;color:#d6e4ee;font:14px/1.45 system-ui,'Segoe UI',sans-serif}
+.wrap{max-width:680px;margin:0 auto;padding:18px 20px 40px}
+h1{margin:0 0 4px;font-size:22px;color:#3fd6e8;letter-spacing:.06em}
+.sub{color:#8aa0b2;margin:0 0 18px}
+section{background:linear-gradient(180deg,#0f1b25,#0a131b);border:1px solid #1a3544;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#3fd6e8;font-weight:600}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:7px 0;border-top:1px solid #16303d}
+.row:first-of-type{border-top:0}
+.row>label{flex:1 1 220px;color:#d6e4ee}.row small{display:block;color:#8aa0b2;font-size:12px}
+select,input[type=text],input[type=number]{height:34px;padding:0 10px;background:#08111a;border:1px solid #1d5b69;border-radius:6px;color:#d6e4ee;font:inherit}
+input[type=number]{width:96px}input[type=text]{min-width:210px}
+input[type=range]{width:180px;accent-color:#3fd6e8}input[type=checkbox]{width:18px;height:18px;accent-color:#3fd6e8}
+input[type=color]{width:44px;height:34px;padding:2px;background:#08111a;border:1px solid #1d5b69;border-radius:6px}
+button{height:34px;padding:0 12px;background:transparent;border:1px solid #1d5b69;border-radius:6px;color:#3fd6e8;font:inherit;cursor:pointer}
+button:hover{background:rgba(63,214,232,.14)}button.sm{height:28px;padding:0 9px;font-size:12px}button.danger{border-color:#6a2a24;color:#ff9a90}
+.it{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #16303d}.it:first-child{border-top:0}.it span{flex:1}.it.off span{color:#6f8798}
+.key{min-width:190px;cursor:pointer;text-align:center;font-family:Consolas,monospace}.key.cap{border-color:#ffb43a;color:#ffcf7a}.key.bad{border-color:#ff6b5e;color:#ff9a90}
+.warn{color:#ffb43a;font-size:13px;margin:8px 0 0}.val{width:46px;text-align:right;color:#8aa0b2}
+</style>
+</head>
+<body><div class="wrap">
+<h1>SC HUB Overlay</h1><p class="sub">Los cambios se aplican al momento y se guardan solos.</p>
+
+<section><h2>Barra</h2>
+<div class="row"><label for="edge">Posición<small>Arrástrala con el ratón para dejarla donde quieras</small></label><select id="edge"><option value="top">Arriba</option><option value="bottom">Abajo</option><option value="left">Izquierda</option><option value="right">Derecha</option><option value="free">Libre (la que has arrastrado)</option></select></div>
+<div class="row" id="r-align"><label for="align">Alineación en el borde</label><select id="align"><option value="start">Al principio</option><option value="center">Centrada</option><option value="end">Al final</option></select></div>
+<div class="row" id="r-orient"><label for="orient">Orientación (posición libre)</label><select id="orient"><option value="h">Horizontal</option><option value="v">Vertical</option></select></div>
+<div class="row"><label for="size">Tamaño de los botones</label><select id="size"><option value="compact">Compacto</option><option value="normal">Normal</option><option value="large">Grande</option></select></div>
+<div class="row"><label for="labels">Mostrar el nombre de cada botón</label><input type="checkbox" id="labels"></div>
+<div class="row"><label for="bopacity">Opacidad de la barra</label><input type="range" id="bopacity" min="30" max="100" step="5"><span class="val" id="bopv"></span></div>
+<div class="row"><label for="accent">Color de acento</label><input type="color" id="accent"></div>
+<div class="row"><label for="fade">Atenuar la barra cuando no tengo el ratón encima<small>Queda al 40 % hasta que pasas el ratón</small></label><input type="checkbox" id="fade"></div>
+<div class="row"><label for="bvisible">Mostrar la barra al arrancar</label><input type="checkbox" id="bvisible"></div>
+</section>
+
+<section><h2>Botones de la barra</h2><div id="items"></div></section>
+
+<section><h2>Panel con la web</h2>
+<div class="row"><label for="dock">Dónde aparece</label><select id="dock"><option value="right">Derecha</option><option value="left">Izquierda</option><option value="free">Libre (la que has arrastrado)</option></select></div>
+<div class="row"><label for="pw">Ancho (píxeles)</label><input type="number" id="pw" min="360" max="1400" step="20"></div>
+<div class="row"><label for="ph">Alto (píxeles)</label><input type="number" id="ph" min="300" max="1600" step="20"></div>
+<div class="row"><label for="popacity">Opacidad del panel</label><input type="range" id="popacity" min="30" max="100" step="5"><span class="val" id="popv"></span></div>
+<div class="row"><label for="pzoom">Zoom del texto</label><input type="range" id="pzoom" min="50" max="200" step="10"><span class="val" id="pzv"></span></div>
+<div class="row"><label for="pct">Clic a través<small>El ratón atraviesa el panel y llega al juego</small></label><input type="checkbox" id="pct"></div>
+</section>
+
+<section><h2>Atajos de teclado</h2>
+<p class="sub" style="margin:0 0 8px">Pulsa en un atajo y teclea la nueva combinación (con Ctrl, Alt o Mayús). Si otro programa lo usa, se marca en rojo.</p>
+<div id="keys"></div><div class="warn" id="kwarn" hidden></div>
+</section>
+
+<section><h2>General</h2>
+<div class="row"><label for="login">Iniciar con Windows</label><input type="checkbox" id="login"></div>
+<div class="row"><label for="url">Dirección de la web<small>Debe empezar por https://</small></label><input type="text" id="url"></div>
+<div class="row"><label>Valores de fábrica</label><button id="reset">Restaurar todo</button><button class="danger" id="quit">Salir del overlay</button></div>
+</section>
+</div>
+<script>
+const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', eventos: 'Eventos'};
+const ALL = Object.keys(NAMES);
+const KEYS = [['bar', 'Mostrar / ocultar la barra'], ['settings', 'Abrir estos ajustes'], ['clickThrough', 'Clic a través'], ['opacityUp', 'Panel menos transparente'], ['opacityDown', 'Panel más transparente'], ['reload', 'Recargar el panel']]
+  .concat(ALL.map(id => [id, 'Abrir ' + NAMES[id]]));
+const DEF_KEYS = {bar: 'Control+Alt+H', settings: 'Control+Alt+S', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
+  inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7'};
+const $ = id => document.getElementById(id);
+let S = null, failed = [], capturing = null, resetArmed = false;
+
+function accel(e) {
+  const mods = [];
+  if (e.ctrlKey) mods.push('Control'); if (e.altKey) mods.push('Alt'); if (e.shiftKey) mods.push('Shift');
+  const c = e.code; let k = null;
+  if (/^Key[A-Z]$/.test(c)) k = c.slice(3); else if (/^Digit\d$/.test(c)) k = c.slice(5); else if (/^F([1-9]|1\d|2[0-4])$/.test(c)) k = c;
+  else if (/^Numpad\d$/.test(c)) k = 'num' + c.slice(6);
+  else k = ({ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', Delete: 'Delete', Space: 'Space', Minus: '-', Equal: '=', Comma: ',', Period: '.', Slash: '/', Backquote: '`', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backslash: '\\'})[c] || null;
+  if (!k) return null;
+  if (!mods.length && !/^F\d+$/.test(k)) return 'NEED_MOD';
+  return mods.concat(k).join('+');
+}
+let timer = null, pending = {};
+const deep = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) { a[k] = a[k] || {}; deep(a[k], b[k]); } else a[k] = b[k]; } return a; };
+function patch(p) {        // acumula los cambios que lleguen casi a la vez y los manda juntos
+  deep(pending, p); clearTimeout(timer);
+  timer = setTimeout(() => { const q = pending; pending = {}; window.sch.set(q).then(r => { if (r) { S = r.settings; failed = r.failed || []; render(); } }); }, 100);
+}
+function setv(id, v) { const el = $(id); if (document.activeElement !== el) { if (el.type === 'checkbox') el.checked = !!v; else el.value = v; } }
+
+function render() {
+  if (!S) return;
+  const B = S.bar, P = S.panel;
+  setv('edge', B.edge); setv('align', B.align); setv('orient', B.orient); setv('size', B.size); setv('labels', B.labels);
+  setv('bopacity', Math.round(B.opacity * 100)); $('bopv').textContent = Math.round(B.opacity * 100) + ' %'; setv('accent', B.accent); setv('fade', B.fade); setv('bvisible', B.visible);
+  $('r-align').hidden = B.edge === 'free'; $('r-orient').hidden = B.edge !== 'free';
+  setv('dock', P.dock); setv('pw', P.width); setv('ph', P.height); setv('popacity', Math.round(P.opacity * 100)); $('popv').textContent = Math.round(P.opacity * 100) + ' %';
+  setv('pzoom', Math.round(P.zoom * 100)); $('pzv').textContent = Math.round(P.zoom * 100) + ' %'; setv('pct', P.clickThrough);
+  setv('login', S.openAtLogin); setv('url', S.url);
+  const vis = B.items, hid = ALL.filter(x => !vis.includes(x));
+  $('items').innerHTML = vis.map((id, i) => '<div class="it"><input type="checkbox" checked data-v="' + id + '"><span>' + NAMES[id] + '</span><button class="sm" data-up="' + id + '"' + (i === 0 ? ' disabled' : '') + '>▲</button><button class="sm" data-dn="' + id + '"' + (i === vis.length - 1 ? ' disabled' : '') + '>▼</button></div>').join('') +
+    hid.map(id => '<div class="it off"><input type="checkbox" data-v="' + id + '"><span>' + NAMES[id] + ' (oculto)</span></div>').join('');
+  $('keys').innerHTML = KEYS.map(([k, label]) => {
+    const acc = S.hotkeys[k] || '', bad = acc && failed.some(f => f.indexOf(acc) === 0);
+    return '<div class="row"><label>' + label + '</label><button class="key' + (capturing === k ? ' cap' : '') + (bad ? ' bad' : '') + '" data-k="' + k + '">' + (capturing === k ? 'Pulsa la combinación…' : (acc || 'Sin atajo')) + '</button><button class="sm" data-clr="' + k + '">Quitar</button><button class="sm" data-def="' + k + '">Por defecto</button></div>';
+  }).join('');
+  $('kwarn').hidden = !failed.length; $('kwarn').textContent = failed.length ? 'No se han podido registrar: ' + failed.join(', ') + '. Los usa otro programa o están repetidos: elige otra combinación.' : '';
+  $('reset').textContent = resetArmed ? 'Pulsa otra vez para confirmar' : 'Restaurar todo';
+}
+
+const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+on('edge', 'change', e => patch({bar: {edge: e.target.value}}));
+on('align', 'change', e => patch({bar: {align: e.target.value}}));
+on('orient', 'change', e => patch({bar: {orient: e.target.value}}));
+on('size', 'change', e => patch({bar: {size: e.target.value}}));
+on('labels', 'change', e => patch({bar: {labels: e.target.checked}}));
+on('bopacity', 'input', e => { $('bopv').textContent = e.target.value + ' %'; patch({bar: {opacity: e.target.value / 100}}); });
+on('accent', 'input', e => patch({bar: {accent: e.target.value}}));
+on('fade', 'change', e => patch({bar: {fade: e.target.checked}}));
+on('bvisible', 'change', e => patch({bar: {visible: e.target.checked}}));
+on('dock', 'change', e => patch({panel: {dock: e.target.value}}));
+on('pw', 'change', e => patch({panel: {width: Number(e.target.value), dock: S.panel.dock === 'free' ? 'free' : S.panel.dock}}));
+on('ph', 'change', e => patch({panel: {height: Number(e.target.value)}}));
+on('popacity', 'input', e => { $('popv').textContent = e.target.value + ' %'; patch({panel: {opacity: e.target.value / 100}}); });
+on('pzoom', 'input', e => { $('pzv').textContent = e.target.value + ' %'; patch({panel: {zoom: e.target.value / 100}}); });
+on('pct', 'change', e => patch({panel: {clickThrough: e.target.checked}}));
+on('login', 'change', e => patch({openAtLogin: e.target.checked}));
+on('url', 'change', e => patch({url: e.target.value.trim()}));
+on('quit', 'click', () => window.sch.action('quit'));
+on('reset', 'click', () => { if (!resetArmed) { resetArmed = true; render(); setTimeout(() => { resetArmed = false; render(); }, 4000); } else { resetArmed = false; window.sch.action('reset'); } });
+$('items').addEventListener('click', e => {
+  const v = S.bar.items.slice(), t = e.target;
+  if (t.dataset.v) { const id = t.dataset.v, i = v.indexOf(id); if (i >= 0) v.splice(i, 1); else v.push(id); patch({bar: {items: v}}); }
+  else if (t.dataset.up) { const i = v.indexOf(t.dataset.up); if (i > 0) { [v[i - 1], v[i]] = [v[i], v[i - 1]]; patch({bar: {items: v}}); } }
+  else if (t.dataset.dn) { const i = v.indexOf(t.dataset.dn); if (i >= 0 && i < v.length - 1) { [v[i + 1], v[i]] = [v[i], v[i + 1]]; patch({bar: {items: v}}); } }
+});
+$('keys').addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.k) { capturing = t.dataset.k; render(); }
+  else if (t.dataset.clr) patch({hotkeys: {[t.dataset.clr]: ''}});
+  else if (t.dataset.def) patch({hotkeys: {[t.dataset.def]: DEF_KEYS[t.dataset.def]}});
+});
+document.addEventListener('keydown', e => {
+  if (!capturing) return;
+  e.preventDefault();
+  if (e.key === 'Escape') { capturing = null; render(); return; }
+  const a = accel(e);
+  if (a === null) return;
+  if (a === 'NEED_MOD') { $('kwarn').hidden = false; $('kwarn').textContent = 'Usa Ctrl, Alt o Mayús junto con la tecla (solo las teclas F pueden ir solas).'; return; }
+  const k = capturing; capturing = null; patch({hotkeys: {[k]: a}});
+});
+window.sch.onSettings((s, info) => { S = s; failed = (info && info.failed) || failed; render(); });
+window.sch.get().then(s => { S = s; render(); });
+</script></body></html>
