@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>SC HUB barra</title>
+<style>
+html,body{margin:0;background:transparent;overflow:hidden;font-family:system-ui,'Segoe UI',sans-serif;user-select:none}
+body{--ac:#3fd6e8;--op:.94;--bh:36px;--fs:13px;padding:2px}
+body[data-size=compact]{--bh:30px;--fs:12px}
+body[data-size=large]{--bh:44px;--fs:15px}
+#cap{display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border-radius:14px;background:rgba(6,11,17,.96);border:1px solid var(--ac);box-shadow:0 0 14px color-mix(in srgb,var(--ac) 35%,transparent);opacity:var(--op);-webkit-app-region:drag;transition:opacity .2s}
+body.v #cap{flex-direction:column}
+body.fade:not(:hover) #cap{opacity:calc(var(--op)*.4)}
+.grip{color:var(--ac);opacity:.7;font-size:12px;letter-spacing:-2px;padding:0 4px;cursor:move}
+body.v .grip{transform:rotate(90deg);padding:4px 0}
+#items{display:flex;gap:6px}
+body.v #items{flex-direction:column}
+.sep{width:1px;align-self:stretch;background:rgba(63,214,232,.25)}
+body.v .sep{width:auto;height:1px;align-self:stretch}
+button{-webkit-app-region:no-drag;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:var(--bh);height:var(--bh);padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:#0d1a24;color:#d6e4ee;font:600 var(--fs)/1 system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
+button i{font-style:normal;font-size:calc(var(--fs) + 3px);color:var(--ac)}
+button:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,#0d1a24)}
+button.on{background:var(--ac);color:#04202a;border-color:var(--ac)}button.on i{color:#04202a}
+body.nolabels button{padding:0}
+body.v button{width:100%}
+#gear,#hide{min-width:var(--bh);padding:0;color:#9fb4c4}
+</style>
+</head>
+<body>
+<div id="cap"><div class="grip" title="Arrastra para mover la barra">⋮⋮</div><div id="items"></div><div class="sep"></div><button id="gear" title="Ajustes">⚙</button><button id="hide" title="Ocultar la barra">✕</button></div>
+<script>
+const ICONS = {inicio: '⌂', comercio: '⇄', naves: '➤', blueprints: '▤', misiones: '✦', mineria: '◈', eventos: '☢'};
+const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', eventos: 'Eventos'};
+let S = null, ST = {current: null, panel: false};
+const isV = s => s.bar.edge === 'left' || s.bar.edge === 'right' || (s.bar.edge === 'free' && s.bar.orient === 'v');
+function render() {
+  if (!S) return;
+  const B = S.bar, b = document.body;
+  b.style.setProperty('--ac', B.accent); b.style.setProperty('--op', B.opacity);
+  b.dataset.size = B.size; b.classList.toggle('v', isV(S)); b.classList.toggle('fade', !!B.fade); b.classList.toggle('nolabels', !B.labels);
+  document.getElementById('items').innerHTML = B.items.map(id =>
+    '<button data-s="' + id + '" class="' + (ST.panel && ST.current === id ? 'on' : '') + '" title="' + NAMES[id] + ' (' + (S.hotkeys[id] || 'sin atajo') + ')"><i>' + ICONS[id] + '</i>' + (B.labels ? '<span>' + NAMES[id] + '</span>' : '') + '</button>').join('');
+  requestAnimationFrame(() => { const r = document.getElementById('cap').getBoundingClientRect(); window.sch.barSize(Math.ceil(r.width) + 6, Math.ceil(r.height) + 6); });
+}
+document.getElementById('items').addEventListener('click', ev => { const b = ev.target.closest('button[data-s]'); if (b) window.sch.action('section', b.dataset.s); });
+document.getElementById('gear').addEventListener('click', () => window.sch.action('settings'));
+document.getElementById('hide').addEventListener('click', () => window.sch.action('hideBar'));
+window.sch.onSettings(s => { S = s; render(); });
+window.sch.onState(st => { ST = st; render(); });
+window.sch.get().then(s => { S = s; render(); });
+</script>
+</body>
+</html>
