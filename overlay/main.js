@@ -1,103 +1,222 @@
 'use strict';
-// SC HUB Overlay: una ventana aparte, sin marco y siempre encima, que carga la web.
-// NO toca el proceso del juego (no inyecta nada, no lee su memoria): es una ventana normal de Windows.
-// Solo se ve sobre el juego si este va en "Borderless windowed" (ventana sin bordes), no en pantalla completa exclusiva.
+// SC HUB Overlay v2: una BARRA siempre visible (configurable) + un PANEL con la web que se abre desde ella.
+// Todo son ventanas normales de Windows: NO se inyecta nada en el juego ni se lee su memoria.
+// Solo se ven sobre el juego si este va en "Borderless windowed" (ventana sin bordes).
 const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, shell, ipcMain, nativeImage, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
+const SECTIONS = {
+  inicio: ['Inicio', ''], comercio: ['Comercio', 'comercio.html'], naves: ['Naves', 'naves.html'], blueprints: ['Blueprints', 'blueprints.html'],
+  misiones: ['Misiones', 'misiones.html'], mineria: ['Minería', 'mineria.html'], eventos: ['Eventos', 'eventos.html']
+};
+const ORDER = Object.keys(SECTIONS);
+const EDGES = ['top', 'bottom', 'left', 'right', 'free'];
 const DEFAULTS = {
-  url: 'https://orbiin.github.io/web-star/',   // cambia esto en settings.json si tu web tiene otra dirección
-  width: 520, height: 820, x: null, y: null,
-  opacity: 0.95, zoom: 1.0, clickThrough: false, startVisible: true, openAtLogin: false,
+  url: 'https://orbiin.github.io/web-star/',
+  openAtLogin: false,
+  bar: { visible: true, edge: 'top', align: 'center', orient: 'h', size: 'normal', labels: true, opacity: 0.94, accent: '#3fd6e8', fade: false, x: null, y: null, items: ORDER.slice() },
+  panel: { width: 520, height: 820, dock: 'right', x: null, y: null, opacity: 0.95, zoom: 1, clickThrough: false },
   hotkeys: {
-    toggle: 'Control+Alt+H', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up',
-    opacityDown: 'Control+Alt+Down', home: 'Control+Alt+Home', reload: 'Control+Alt+R'
+    bar: 'Control+Alt+H', settings: 'Control+Alt+S', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
+    inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7'
   }
 };
-const ICON = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA5klEQVR4nN2XMRKEIAxF1dlDeAXtLaz27FYW9noFb6FVdmIASYCgbDoV+I8fNaSqHo7a9eC77kdKoalvrVrGzdTCPpDLBRafhy6p8LhsVogmhzhdE2s1dwM1IS4AQKQpTiFA03Agd0QD4JcrOwCIx0CUmwK661AXynTAtdsQF8QAPhEpRFkp4O5O4gIbQGotd/xHtCoJXDtUP0O6+Dx0RuGy3eNAiRzgVEsYkywF47IFlWkMcjffm4LYM4Jvfln/gf8FgGNy7OmGE6ABmoYDmhC2tX8AuFnQgHA1Ju9qzTRBXM3p43ECUuFqO1j31L8AAAAASUVORK5CYII=';
-const PAGES = [['Inicio', ''], ['Comercio', 'comercio.html'], ['Naves', 'naves.html'], ['Blueprints', 'blueprints.html'],
-               ['Misiones', 'misiones.html'], ['Minería', 'mineria.html'], ['Eventos', 'eventos.html']];
+const ICON = 'data:image/png;base64,data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA5klEQVR4nN2XMRKEIAxF1dlDeAXtLaz27FYW9noFb6FVdmIASYCgbDoV+I8fNaSqHo7a9eC77kdKoalvrVrGzdTCPpDLBRafhy6p8LhsVogmhzhdE2s1dwM1IS4AQKQpTiFA03Agd0QD4JcrOwCIx0CUmwK661AXynTAtdsQF8QAPhEpRFkp4O5O4gIbQGotd/xHtCoJXDtUP0O6+Dx0RuGy3eNAiRzgVEsYkywF47IFlWkMcjffm4LYM4Jvfln/gf8FgGNy7OmGE6ABmoYDmhC2tX8AuFnQgHA1Ju9qzTRBXM3p43ECUuFqO1j31L8AAAAASUVORK5CYII=';
 
-let S, win = null, tray = null, saveTimer = null, retryTimer = null, quitting = false;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, Number(v) || a));
+let S, bar = null, panel = null, settingsWin = null, tray = null, saveTimer = null, retryTimer = null;
+let quitting = false, current = null, placing = false, lastFailed = [];
+
+const clamp = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
+const num = v => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
+const isHex = s => /^#[0-9a-fA-F]{6}$/.test(String(s));
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+const alive = w => w && !w.isDestroyed();
 
-function loadSettings() {
-  let u = {};
-  try { u = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch (e) {}
-  const s = Object.assign({}, DEFAULTS, u, { hotkeys: Object.assign({}, DEFAULTS.hotkeys, u.hotkeys || {}) });
-  s.opacity = clamp(s.opacity, 0.3, 1); s.zoom = clamp(s.zoom, 0.5, 2);
-  if (!/^https:\/\//.test(String(s.url))) s.url = DEFAULTS.url;
+function normalize(u) {
+  const d = JSON.parse(JSON.stringify(DEFAULTS));
+  u = u && typeof u === 'object' ? u : {};
+  const B = Object.assign({}, d.bar, u.bar || {}), P = Object.assign({}, d.panel, u.panel || {}), H = Object.assign({}, d.hotkeys, u.hotkeys || {});
+  const s = { url: typeof u.url === 'string' ? u.url : d.url, openAtLogin: !!u.openAtLogin, bar: B, panel: P, hotkeys: H };
+  if (!/^https:\/\//.test(s.url)) s.url = d.url;
   if (!s.url.endsWith('/')) s.url += '/';
+  B.visible = !!B.visible; B.labels = !!B.labels; B.fade = !!B.fade;
+  if (!EDGES.includes(B.edge)) B.edge = d.bar.edge;
+  if (!['start', 'center', 'end'].includes(B.align)) B.align = 'center';
+  if (!['h', 'v'].includes(B.orient)) B.orient = 'h';
+  if (!['compact', 'normal', 'large'].includes(B.size)) B.size = 'normal';
+  B.opacity = clamp(B.opacity, 0.3, 1, d.bar.opacity);
+  if (!isHex(B.accent)) B.accent = d.bar.accent;
+  B.items = (Array.isArray(B.items) ? B.items : d.bar.items).filter((x, i, a) => SECTIONS[x] && a.indexOf(x) === i);
+  B.x = num(B.x); B.y = num(B.y);
+  P.width = clamp(P.width, 360, 1400, 520); P.height = clamp(P.height, 300, 1600, 820);
+  if (!['right', 'left', 'free'].includes(P.dock)) P.dock = 'right';
+  P.opacity = clamp(P.opacity, 0.3, 1, 0.95); P.zoom = clamp(P.zoom, 0.5, 2, 1); P.clickThrough = !!P.clickThrough;
+  P.x = num(P.x); P.y = num(P.y);
+  Object.keys(H).forEach(k => { if (!(k in d.hotkeys)) delete H[k]; });
+  Object.keys(d.hotkeys).forEach(k => { if (typeof H[k] !== 'string') H[k] = d.hotkeys[k]; });
   return s;
 }
-function saveSettings() {
-  try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(S, null, 2)); } catch (e) {}
+function merge(base, patch) {
+  const out = JSON.parse(JSON.stringify(base));
+  if (!patch || typeof patch !== 'object') return out;
+  ['url', 'openAtLogin'].forEach(k => { if (k in patch) out[k] = patch[k]; });
+  ['bar', 'panel', 'hotkeys'].forEach(k => { if (patch[k] && typeof patch[k] === 'object') Object.assign(out[k], patch[k]); });
+  return out;
 }
-function remember() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (win && !win.isDestroyed() && !win.isMaximized()) { const b = win.getBounds(); S.x = b.x; S.y = b.y; S.width = b.width; S.height = b.height; }
-    saveSettings();
-  }, 400);
-}
-const toast = msg => { try { win && win.webContents.send('toast', msg); } catch (e) {} };
+function loadSettings() { let u = {}; try { u = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch (e) {} return normalize(u); }
+function saveNow() { try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(Object.assign({ version: 2 }, S), null, 2)); } catch (e) {} }
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
 
-function applyOpacity() { if (win) win.setOpacity(S.opacity); }
-function applyZoom() { if (win) win.webContents.setZoomFactor(S.zoom); }
-function applyClick() { if (win) win.setIgnoreMouseEvents(!!S.clickThrough, { forward: true }); }
-function setOpacity(v) { S.opacity = Math.round(clamp(v, 0.3, 1) * 100) / 100; applyOpacity(); remember(); refreshMenu(); toast('Opacidad ' + Math.round(S.opacity * 100) + ' %'); }
-function setZoom(v) { S.zoom = Math.round(clamp(v, 0.5, 2) * 100) / 100; applyZoom(); remember(); refreshMenu(); toast('Zoom ' + Math.round(S.zoom * 100) + ' %'); }
-function setClick(on) {
-  S.clickThrough = !!on; applyClick(); remember(); refreshMenu();
-  toast(on ? 'Clic a través ACTIVADO: el ratón atraviesa la ventana (' + S.hotkeys.clickThrough + ' para desactivarlo)' : 'Clic a través desactivado');
+const barVertical = () => S.bar.edge === 'left' || S.bar.edge === 'right' || (S.bar.edge === 'free' && S.bar.orient === 'v');
+const area = () => screen.getPrimaryDisplay().workArea;
+const state = () => ({ current, panel: alive(panel) && panel.isVisible(), vertical: barVertical() });
+function sendSettings() {
+  [bar, settingsWin].forEach(w => { if (alive(w)) { try { w.webContents.send('sch:settings', S, { failed: lastFailed }); } catch (e) {} } });
 }
-function showWin() { if (!win) return; win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); refreshMenu(); }
-function hideWin() { if (win) win.hide(); refreshMenu(); }
-function toggleWin() { if (win && win.isVisible()) hideWin(); else showWin(); }
-function go(page) { if (win) win.loadURL(new URL(page || '', S.url).toString()); }
+function sendState() { if (alive(bar)) { try { bar.webContents.send('sch:state', state()); } catch (e) {} } refreshMenu(); }
+const toast = msg => { try { alive(panel) && panel.webContents.send('toast', msg); } catch (e) {} };
 
-function createWindow() {
-  const wa = screen.getPrimaryDisplay().workArea;
-  const w = Math.min(S.width, wa.width), h = Math.min(S.height, wa.height);
-  const x = S.x != null ? S.x : wa.x + wa.width - w - 20, y = S.y != null ? S.y : wa.y + 20;
-  win = new BrowserWindow({
-    x, y, width: w, height: h, minWidth: 360, minHeight: 300, frame: false, show: false, skipTaskbar: true,
+// ---------- barra ----------
+function placeBar() {
+  if (!alive(bar)) return;
+  const wa = area(), [w, h] = bar.getSize(), B = S.bar, m = 10;
+  const ax = (len, tot) => (B.align === 'start' ? m : B.align === 'end' ? tot - len - m : Math.round((tot - len) / 2));
+  let x, y;
+  if (B.edge === 'free' && B.x != null && B.y != null) { x = B.x; y = B.y; }
+  else if (B.edge === 'top' || B.edge === 'bottom') { x = wa.x + ax(w, wa.width); y = B.edge === 'top' ? wa.y + m : wa.y + wa.height - h - m; }
+  else { y = wa.y + ax(h, wa.height); x = B.edge === 'left' ? wa.x + m : wa.x + wa.width - w - m; }
+  placing = true; bar.setPosition(Math.round(x), Math.round(y)); setTimeout(() => { placing = false; }, 250);
+}
+function createBar() {
+  bar = new BrowserWindow({
+    width: 420, height: 56, show: false, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true,
+    focusable: false, hasShadow: false, backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(__dirname, 'preload-ui.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  bar.webContents.on('will-navigate', e => e.preventDefault());
+  bar.loadFile(path.join(__dirname, 'bar.html'));
+  bar.on('moved', () => {
+    if (placing || !alive(bar)) return;
+    const b = bar.getBounds(); S.bar.edge = 'free'; S.bar.x = b.x; S.bar.y = b.y; save(); sendSettings(); sendState();
+  });
+  bar.on('closed', () => { bar = null; });
+}
+function showBar() { if (!alive(bar)) return; placeBar(); bar.setAlwaysOnTop(true, 'screen-saver'); bar.showInactive(); S.bar.visible = true; save(); sendSettings(); refreshMenu(); }
+function hideBar() { if (alive(bar)) bar.hide(); if (alive(panel)) panel.hide(); S.bar.visible = false; save(); sendSettings(); sendState(); }
+function toggleBar() { if (alive(bar) && bar.isVisible()) hideBar(); else showBar(); }
+
+// ---------- panel con la web ----------
+function placePanel() {
+  if (!alive(panel)) return;
+  const wa = area(), P = S.panel, m = 10;
+  let w = Math.min(P.width, wa.width - 2 * m), h = Math.min(P.height, wa.height - 2 * m), x, y;
+  if (P.dock === 'free' && P.x != null && P.y != null) { x = P.x; y = P.y; }
+  else {
+    x = P.dock === 'left' ? wa.x + m : wa.x + wa.width - w - m; y = wa.y + m;
+    if (alive(bar) && bar.isVisible()) {
+      const bb = bar.getBounds();
+      if (bb.x < x + w && bb.x + bb.width > x) {                    // la barra y el panel coinciden en horizontal
+        if (S.bar.edge === 'top') { y = Math.max(y, bb.y + bb.height + 8); h = Math.min(h, wa.y + wa.height - m - y); }
+        else if (S.bar.edge === 'bottom') h = Math.min(h, bb.y - 8 - y);
+      }
+    }
+  }
+  placing = true; panel.setBounds({ x: Math.round(x), y: Math.round(y), width: Math.round(w), height: Math.max(300, Math.round(h)) }); setTimeout(() => { placing = false; }, 250);
+}
+function applyPanel() {
+  if (!alive(panel)) return;
+  panel.setOpacity(S.panel.opacity); panel.webContents.setZoomFactor(S.panel.zoom); panel.setIgnoreMouseEvents(!!S.panel.clickThrough, { forward: true });
+}
+function createPanel() {
+  panel = new BrowserWindow({
+    width: S.panel.width, height: S.panel.height, minWidth: 360, minHeight: 300, frame: false, show: false, skipTaskbar: true,
     alwaysOnTop: true, resizable: true, hasShadow: false, backgroundColor: '#060b11',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
-  const origin = new URL(S.url).origin;
-  const web = win.webContents;
+  const web = panel.webContents, origin = new URL(S.url).origin;
   web.on('will-navigate', (e, url) => { if (new URL(url).origin !== origin) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   web.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  web.on('did-finish-load', applyZoom);
+  web.on('did-finish-load', () => alive(panel) && web.setZoomFactor(S.panel.zoom));
   web.on('did-fail-load', (e, code, desc, url, isMain) => {
     if (!isMain || code === -3) return;
-    const html = '<body style="background:#060b11;color:#d6e4ee;font:15px system-ui;padding:28px"><h2 style="color:#3fd6e8">SC HUB</h2><p>No se pudo cargar la web (' + desc + ').</p><p>Comprueba tu conexión. Se reintentará sola en unos segundos, o pulsa ' + S.hotkeys.reload + '.</p></body>';
-    win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-    clearTimeout(retryTimer); retryTimer = setTimeout(() => win && win.loadURL(S.url), 15000);
+    const html = '<body style="background:#060b11;color:#d6e4ee;font:15px system-ui;padding:28px"><h2 style="color:#3fd6e8">SC HUB</h2><p>No se pudo cargar la web (' + desc + ').</p><p>Comprueba tu conexión; se reintentará sola en unos segundos.</p></body>';
+    panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    clearTimeout(retryTimer); retryTimer = setTimeout(() => alive(panel) && panel.loadURL(S.url), 15000);
   });
-  win.on('move', remember); win.on('resize', remember);
-  win.on('close', e => { if (!quitting) { e.preventDefault(); hideWin(); } });
-  applyOpacity(); applyClick();
-  win.loadURL(S.url);
-  if (S.startVisible) win.once('ready-to-show', showWin);
+  const moved = () => { if (placing || !alive(panel) || panel.isMaximized()) return; const b = panel.getBounds(); S.panel.dock = 'free'; S.panel.x = b.x; S.panel.y = b.y; S.panel.width = b.width; S.panel.height = b.height; save(); sendSettings(); };
+  panel.on('moved', moved); panel.on('resized', moved);
+  panel.on('close', e => { if (!quitting) { e.preventDefault(); panel.hide(); sendState(); } });
+  applyPanel();
+  panel.loadURL(S.url);
+}
+function showPanel() { if (!alive(panel)) return; placePanel(); applyPanel(); panel.setAlwaysOnTop(true, 'screen-saver'); panel.showInactive(); sendState(); }
+function go(page) { if (alive(panel)) panel.loadURL(new URL(page || '', S.url).toString()); }
+function openSection(id) {
+  if (!SECTIONS[id] || !alive(panel)) return;
+  if (panel.isVisible() && current === id) { panel.hide(); sendState(); return; }
+  if (current !== id) go(SECTIONS[id][1]);
+  current = id; showPanel();
+}
+function setPanelOpacity(v) { S.panel.opacity = Math.round(clamp(v, 0.3, 1, 0.95) * 100) / 100; applyPanel(); save(); sendSettings(); toast('Opacidad ' + Math.round(S.panel.opacity * 100) + ' %'); }
+function setZoom(v) { S.panel.zoom = Math.round(clamp(v, 0.5, 2, 1) * 100) / 100; applyPanel(); save(); sendSettings(); toast('Zoom ' + Math.round(S.panel.zoom * 100) + ' %'); }
+function setClick(on) {
+  S.panel.clickThrough = !!on; applyPanel(); save(); sendSettings(); refreshMenu();
+  toast(on ? 'Clic a través ACTIVADO: el ratón atraviesa el panel (' + S.hotkeys.clickThrough + ' para desactivarlo)' : 'Clic a través desactivado');
 }
 
+// ---------- ajustes ----------
+function openSettings() {
+  if (alive(settingsWin)) { settingsWin.show(); settingsWin.focus(); return; }
+  settingsWin = new BrowserWindow({
+    width: 700, height: 800, minWidth: 540, minHeight: 480, title: 'SC HUB Overlay · Ajustes', autoHideMenuBar: true, alwaysOnTop: true, backgroundColor: '#060b11',
+    webPreferences: { preload: path.join(__dirname, 'preload-ui.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  settingsWin.setMenu(null);
+  settingsWin.webContents.on('will-navigate', e => e.preventDefault());
+  settingsWin.loadFile(path.join(__dirname, 'settings.html'));
+  settingsWin.on('closed', () => { settingsWin = null; });
+}
+function hotkeyActions() {
+  const m = {
+    bar: toggleBar, settings: openSettings, clickThrough: () => setClick(!S.panel.clickThrough),
+    opacityUp: () => setPanelOpacity(S.panel.opacity + 0.05), opacityDown: () => setPanelOpacity(S.panel.opacity - 0.05), reload: () => alive(panel) && panel.webContents.reload()
+  };
+  ORDER.forEach(id => { m[id] = () => openSection(id); });
+  return m;
+}
+function registerHotkeys() {
+  globalShortcut.unregisterAll(); lastFailed = [];
+  const acts = hotkeyActions(), used = new Set();
+  Object.keys(acts).forEach(k => {
+    const acc = S.hotkeys[k];
+    if (!acc) return;
+    if (used.has(acc)) { lastFailed.push(acc + ' (repetido)'); return; }
+    used.add(acc);
+    let ok = false; try { ok = globalShortcut.register(acc, acts[k]); } catch (e) {}
+    if (!ok) lastFailed.push(acc);
+  });
+}
+function applyAll() {
+  registerHotkeys();
+  if (alive(bar)) { placeBar(); if (S.bar.visible && !bar.isVisible()) showBar(); else if (!S.bar.visible && bar.isVisible()) hideBar(); }
+  if (alive(panel)) { applyPanel(); if (panel.isVisible()) placePanel(); }
+  try { app.setLoginItemSettings({ openAtLogin: !!S.openAtLogin }); } catch (e) {}
+  sendSettings(); sendState();
+}
+
+// ---------- bandeja ----------
 function buildMenu() {
-  const vis = !!(win && win.isVisible());
-  const opac = [100, 90, 80, 70, 60, 50].map(p => ({ label: p + ' %', type: 'radio', checked: Math.round(S.opacity * 100) === p, click: () => setOpacity(p / 100) }));
-  const zoom = [80, 90, 100, 110, 125, 150].map(p => ({ label: p + ' %', type: 'radio', checked: Math.round(S.zoom * 100) === p, click: () => setZoom(p / 100) }));
+  const vis = alive(bar) && bar.isVisible();
   return Menu.buildFromTemplate([
-    { label: (vis ? 'Ocultar' : 'Mostrar') + '  (' + S.hotkeys.toggle + ')', click: toggleWin },
-    { label: 'Clic a través  (' + S.hotkeys.clickThrough + ')', type: 'checkbox', checked: !!S.clickThrough, click: m => setClick(m.checked) },
-    { label: 'Opacidad', submenu: opac }, { label: 'Zoom', submenu: zoom },
-    { label: 'Ir a', submenu: PAGES.map(([n, p]) => ({ label: n, click: () => { go(p); showWin(); } })) },
-    { label: 'Recargar  (' + S.hotkeys.reload + ')', click: () => win && win.webContents.reload() },
+    { label: (vis ? 'Ocultar barra' : 'Mostrar barra') + '  (' + S.hotkeys.bar + ')', click: toggleBar },
+    { label: 'Ajustes…  (' + S.hotkeys.settings + ')', click: openSettings },
+    { label: 'Abrir sección', submenu: ORDER.map(id => ({ label: SECTIONS[id][0], click: () => { if (!vis) showBar(); openSection(id); } })) },
+    { label: 'Clic a través  (' + S.hotkeys.clickThrough + ')', type: 'checkbox', checked: !!S.panel.clickThrough, click: m => setClick(m.checked) },
+    { label: 'Recargar', click: () => alive(panel) && panel.webContents.reload() },
     { type: 'separator' },
-    { label: 'Iniciar con Windows', type: 'checkbox', checked: !!S.openAtLogin, click: m => { S.openAtLogin = m.checked; app.setLoginItemSettings({ openAtLogin: m.checked }); saveSettings(); } },
-    { label: 'Abrir archivo de ajustes', click: () => { saveSettings(); shell.showItemInFolder(settingsFile()); } },
+    { label: 'Iniciar con Windows', type: 'checkbox', checked: !!S.openAtLogin, click: m => { S.openAtLogin = m.checked; saveNow(); applyAll(); } },
+    { label: 'Abrir carpeta de ajustes', click: () => { saveNow(); shell.showItemInFolder(settingsFile()); } },
     { type: 'separator' },
     { label: 'Salir', click: () => { quitting = true; app.quit(); } }
   ]);
@@ -105,37 +224,51 @@ function buildMenu() {
 function refreshMenu() { if (tray) tray.setContextMenu(buildMenu()); }
 function createTray() {
   tray = new Tray(nativeImage.createFromDataURL(ICON));
-  tray.setToolTip('SC HUB Overlay  (' + S.hotkeys.toggle + ')');
-  tray.on('click', toggleWin);
+  tray.setToolTip('SC HUB Overlay  (' + S.hotkeys.bar + ')');
+  tray.on('click', toggleBar);
   refreshMenu();
 }
-function registerHotkeys() {
-  const h = S.hotkeys, map = [
-    [h.toggle, toggleWin], [h.clickThrough, () => setClick(!S.clickThrough)],
-    [h.opacityUp, () => setOpacity(S.opacity + 0.05)], [h.opacityDown, () => setOpacity(S.opacity - 0.05)],
-    [h.home, () => { go(''); showWin(); }], [h.reload, () => win && win.webContents.reload()]
-  ];
-  const failed = [];
-  map.forEach(([acc, fn]) => { let ok = false; try { ok = globalShortcut.register(acc, fn); } catch (e) {} if (!ok) failed.push(acc); });
-  if (failed.length) setTimeout(() => toast('No se pudieron registrar estos atajos (¿los usa otro programa?): ' + failed.join(', ') + '. Cámbialos en settings.json'), 2500);
-}
 
+// ---------- comunicación con las ventanas ----------
+const ours = e => [bar, settingsWin].some(w => alive(w) && w.webContents === e.sender);
+ipcMain.handle('sch:get', e => (ours(e) ? S : null));
+ipcMain.handle('sch:set', (e, patch) => {
+  if (!ours(e)) return null;
+  S = normalize(merge(S, patch)); save(); applyAll();
+  return { settings: S, failed: lastFailed };
+});
+ipcMain.on('sch:action', (e, name, arg) => {
+  if (!ours(e)) return;
+  if (name === 'section') openSection(String(arg));
+  else if (name === 'settings') openSettings();
+  else if (name === 'hideBar') hideBar();
+  else if (name === 'hidePanel') { alive(panel) && panel.hide(); sendState(); }
+  else if (name === 'reset') { S = normalize({}); save(); applyAll(); }
+  else if (name === 'quit') { quitting = true; app.quit(); }
+});
+ipcMain.on('sch:barsize', (e, w, h) => {
+  if (!alive(bar) || e.sender !== bar.webContents) return;
+  bar.setSize(Math.round(clamp(w, 40, 1400, 420)), Math.round(clamp(h, 30, 1400, 56))); placeBar();
+});
+// botones de la barrita interior del panel (la que inyecta preload.js en la web)
 ipcMain.on('ov', (e, a) => {
-  if (!win || e.sender !== win.webContents) return;
-  ({ hide: hideWin, back: () => win.webContents.canGoBack() && win.webContents.goBack(), home: () => go(''), reload: () => win.webContents.reload(),
-     ct: () => setClick(true), om: () => setOpacity(S.opacity - 0.05), op: () => setOpacity(S.opacity + 0.05),
-     zm: () => setZoom(S.zoom - 0.1), zp: () => setZoom(S.zoom + 0.1) }[a] || (() => {}))();
+  if (!alive(panel) || e.sender !== panel.webContents) return;
+  ({ hide: () => { panel.hide(); sendState(); }, back: () => panel.webContents.canGoBack() && panel.webContents.goBack(), home: () => { current = 'inicio'; go(''); sendState(); },
+     reload: () => panel.webContents.reload(), ct: () => setClick(true), om: () => setPanelOpacity(S.panel.opacity - 0.05), op: () => setPanelOpacity(S.panel.opacity + 0.05),
+     zm: () => setZoom(S.panel.zoom - 0.1), zp: () => setZoom(S.panel.zoom + 0.1) }[a] || (() => {}))();
 });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', showWin);
+  app.on('second-instance', () => showBar());
   app.on('window-all-closed', () => {});
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.whenReady().then(() => {
     S = loadSettings();
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['fileSystem', 'clipboard-sanitized-write'].includes(perm)));
-    createWindow(); createTray(); registerHotkeys();
-    app.setLoginItemSettings({ openAtLogin: !!S.openAtLogin });
+    createPanel(); createBar(); createTray(); registerHotkeys();
+    try { app.setLoginItemSettings({ openAtLogin: !!S.openAtLogin }); } catch (e) {}
+    if (S.bar.visible) bar.once('ready-to-show', showBar);
+    if (lastFailed.length) setTimeout(openSettings, 1500);       // si un atajo está ocupado, abre los ajustes para cambiarlo
   });
 }
