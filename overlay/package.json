@@ -17,9 +17,25 @@
   "build": {
     "appId": "local.schhub.overlay",
     "productName": "SC HUB Overlay",
-    "files": ["main.js", "preload.js", "package.json"],
-    "directories": { "output": "dist" },
-    "win": { "target": ["portable"], "artifactName": "SC-HUB-Overlay.exe" },
-    "portable": { "artifactName": "SC-HUB-Overlay.exe" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "preload-ui.js",
+      "bar.html",
+      "settings.html",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "SC-HUB-Overlay.exe"
+    },
+    "portable": {
+      "artifactName": "SC-HUB-Overlay.exe"
+    }
   }
 }
