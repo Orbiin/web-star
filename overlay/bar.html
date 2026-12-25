@@ -30,8 +30,8 @@ body.v button{width:100%}
 <body>
 <div id="cap"><div class="grip" title="Arrastra para mover la barra">⋮⋮</div><div id="items"></div><div class="sep"></div><button id="gear" title="Ajustes">⚙</button><button id="hide" title="Ocultar la barra">✕</button></div>
 <script>
-const ICONS = {inicio: '⌂', comercio: '⇄', naves: '➤', blueprints: '▤', misiones: '✦', mineria: '◈', eventos: '☢'};
-const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', eventos: 'Eventos'};
+const ICONS = {inicio: '⌂', comercio: '⇄', naves: '➤', blueprints: '▤', misiones: '✦', mineria: '◈', firma: '◎', eventos: '☢'};
+const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', firma: 'Firma', eventos: 'Eventos'};
 let S = null, ST = {current: null, panel: false};
 const isV = s => s.bar.edge === 'left' || s.bar.edge === 'right' || (s.bar.edge === 'free' && s.bar.orient === 'v');
 function render() {
