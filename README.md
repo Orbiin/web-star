@@ -15,7 +15,7 @@ Se publica con GitHub Pages y se actualiza sola.
 | Naves | Precios, estadísticas y cambio de componentes | UEX Corp + Star Citizen Wiki API |
 | Blueprints | Materiales, tiempos, qué misión da cada plano y cuáles tienes (se pueden marcar desde el `Game.log`) | Star Citizen Wiki API |
 | Misiones | Misiones que dan plano, reputación necesaria | Star Citizen Wiki API |
-| Minería | Dónde aparece cada mineral, probabilidad y calidad | Star Citizen Wiki API |
+| Minería | Dónde aparece cada mineral, probabilidad y calidad, e **identificar un mineral por la firma** del escáner | Star Citizen Wiki API |
 | Eventos | Guías escritas por nosotros | Archivos de `web/guias` |
 
 ## Overlay dentro del juego (Windows)
