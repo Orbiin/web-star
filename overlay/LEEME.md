@@ -15,10 +15,27 @@ En pantalla completa exclusiva el juego dibuja encima de todo y ni la barra ni e
 3. Ejecútalo. Windows puede avisar con *"SmartScreen protegió su PC"* porque el programa no está firmado: **Más información → Ejecutar de todas formas**.
 
 ## La barra
-- Al abrir el programa aparece la barra, por defecto arriba y centrada, con un botón por sección (Inicio, Comercio, Naves, Blueprints, Misiones, Minería, Eventos), **⚙ Ajustes** y **✕ Ocultar**.
+- Al abrir el programa aparece la barra, por defecto arriba y centrada, con un botón por sección (Inicio, Comercio, Naves, Blueprints, Misiones, Minería, **Firma**, Eventos), **⚙ Ajustes** y **✕ Ocultar**.
 - Pulsa un botón y se abre el panel con esa sección; vuelve a pulsarlo para cerrarlo. El botón de la sección abierta se ilumina.
 - **Arrástrala** con el ratón para dejarla donde quieras.
 - La barra no le quita el foco al juego cuando pulsas sus botones.
+
+## Identificar un mineral por su firma
+Al escanear una roca sale un número sobre ella (por ejemplo `15.360`). Pulsa **Firma** en la barra (o `Ctrl+Alt+8`), escribe ese número, con o sin punto o coma, y te dice **qué mineral es**, de qué tamaño es la roca (×1, ×2, ×3…) y **dónde aparece más**. Guarda las últimas firmas que has consultado.
+Si varios minerales pueden dar el mismo número, salen todos, empezando por los de roca más pequeña. También está en la web: **Minería → Por firma**.
+
+## Sin tener que salir del juego (sin Alt+Tab)
+Mientras pilotas, el juego **captura el ratón**, así que no se puede hacer clic en nada. Por eso:
+- Al abrir una sección con su atajo (`Ctrl+Alt+1` … `7`) o con el botón de la barra, **el panel toma el foco**: el juego suelta el cursor y puedes hacer clic y escribir enseguida.
+- Para volver al juego, **oculta el panel** (el mismo atajo otra vez, el botón **✕** del panel o `Ctrl+Alt+Espacio`) y el foco vuelve al juego. Si no volviera, haz clic en la ventana del juego.
+- `Ctrl+Alt+Espacio` también sirve para dar el ratón al panel que ya tienes abierto sin cambiar de sección.
+- Si prefieres solo mirar y que el ratón siga en el juego, activa **Clic a través** (`Ctrl+Alt+J`): el panel no toma el foco ni recibe clics.
+- Se puede desactivar el comportamiento en ⚙ → Panel → *Al abrir una sección, dar el ratón al panel*.
+
+Si aun así tienes que hacer Alt+Tab para ver el overlay:
+1. **El juego va en pantalla completa exclusiva.** Cámbialo a *Borderless / ventana sin bordes*; si no, el juego dibuja encima de todo.
+2. **El juego o el RSI Launcher se ejecutan como administrador.** Ejecuta también el overlay como administrador (clic derecho sobre el `.exe` → *Ejecutar como administrador*); Windows impide que un programa normal tome el foco o reciba teclas mientras una ventana con más permisos está delante.
+3. **Los atajos no responden.** Mira ⚙ → Atajos: si alguno está en rojo lo usa otro programa; cámbialo.
 
 ## Ajustes (⚙, o `Ctrl+Alt+S`)
 Todo se aplica al momento y se guarda solo.
@@ -34,6 +51,8 @@ Todo se aplica al momento y se guarda solo.
 | `Ctrl+Alt+H` | Mostrar / ocultar la barra |
 | `Ctrl+Alt+S` | Abrir los ajustes |
 | `Ctrl+Alt+1` … `7` | Abrir Inicio, Comercio, Naves, Blueprints, Misiones, Minería, Eventos |
+| `Ctrl+Alt+8` | **Firma**: abre Minería lista para escribir el número del escáner |
+| `Ctrl+Alt+Espacio` | Dar el ratón al panel / soltarlo (vuelve al juego) |
 | `Ctrl+Alt+J` | Clic a través: el ratón atraviesa el panel y llega al juego |
 | `Ctrl+Alt+↑` / `↓` | Panel menos / más transparente |
 | `Ctrl+Alt+R` | Recargar el panel |
