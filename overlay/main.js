@@ -8,18 +8,18 @@ const path = require('path');
 
 const SECTIONS = {
   inicio: ['Inicio', ''], comercio: ['Comercio', 'comercio.html'], naves: ['Naves', 'naves.html'], blueprints: ['Blueprints', 'blueprints.html'],
-  misiones: ['Misiones', 'misiones.html'], mineria: ['Minería', 'mineria.html'], eventos: ['Eventos', 'eventos.html']
+  misiones: ['Misiones', 'misiones.html'], mineria: ['Minería', 'mineria.html'], firma: ['Firma', 'mineria.html?tab=firma'], eventos: ['Eventos', 'eventos.html']
 };
 const ORDER = Object.keys(SECTIONS);
 const EDGES = ['top', 'bottom', 'left', 'right', 'free'];
 const DEFAULTS = {
   url: 'https://orbiin.github.io/web-star/',
   openAtLogin: false,
-  bar: { visible: true, edge: 'top', align: 'center', orient: 'h', size: 'normal', labels: true, opacity: 0.94, accent: '#3fd6e8', fade: false, x: null, y: null, items: ORDER.slice() },
-  panel: { width: 520, height: 820, dock: 'right', x: null, y: null, opacity: 0.95, zoom: 1, clickThrough: false },
+  bar: { itemsVersion: 2, visible: true, edge: 'top', align: 'center', orient: 'h', size: 'normal', labels: true, opacity: 0.94, accent: '#3fd6e8', fade: false, x: null, y: null, items: ORDER.slice() },
+  panel: { width: 520, height: 820, dock: 'right', x: null, y: null, opacity: 0.95, zoom: 1, clickThrough: false, focusOnOpen: true },
   hotkeys: {
-    bar: 'Control+Alt+H', settings: 'Control+Alt+S', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
-    inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7'
+    bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
+    inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7', firma: 'Control+Alt+8'
   }
 };
 const ICON = 'data:image/png;base64,data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA5klEQVR4nN2XMRKEIAxF1dlDeAXtLaz27FYW9noFb6FVdmIASYCgbDoV+I8fNaSqHo7a9eC77kdKoalvrVrGzdTCPpDLBRafhy6p8LhsVogmhzhdE2s1dwM1IS4AQKQpTiFA03Agd0QD4JcrOwCIx0CUmwK661AXynTAtdsQF8QAPhEpRFkp4O5O4gIbQGotd/xHtCoJXDtUP0O6+Dx0RuGy3eNAiRzgVEsYkywF47IFlWkMcjffm4LYM4Jvfln/gf8FgGNy7OmGE6ABmoYDmhC2tX8AuFnQgHA1Ju9qzTRBXM3p43ECUuFqO1j31L8AAAAASUVORK5CYII=';
@@ -48,10 +48,12 @@ function normalize(u) {
   B.opacity = clamp(B.opacity, 0.3, 1, d.bar.opacity);
   if (!isHex(B.accent)) B.accent = d.bar.accent;
   B.items = (Array.isArray(B.items) ? B.items : d.bar.items).filter((x, i, a) => SECTIONS[x] && a.indexOf(x) === i);
+  if ((Number((u.bar || {}).itemsVersion) || 1) < 2 && !B.items.includes('firma')) B.items.push('firma');   // botón nuevo: se añade una vez a las barras ya guardadas
+  B.itemsVersion = 2;
   B.x = num(B.x); B.y = num(B.y);
   P.width = clamp(P.width, 360, 1400, 520); P.height = clamp(P.height, 300, 1600, 820);
   if (!['right', 'left', 'free'].includes(P.dock)) P.dock = 'right';
-  P.opacity = clamp(P.opacity, 0.3, 1, 0.95); P.zoom = clamp(P.zoom, 0.5, 2, 1); P.clickThrough = !!P.clickThrough;
+  P.opacity = clamp(P.opacity, 0.3, 1, 0.95); P.zoom = clamp(P.zoom, 0.5, 2, 1); P.clickThrough = !!P.clickThrough; P.focusOnOpen = !!P.focusOnOpen;
   P.x = num(P.x); P.y = num(P.y);
   Object.keys(H).forEach(k => { if (!(k in d.hotkeys)) delete H[k]; });
   Object.keys(d.hotkeys).forEach(k => { if (typeof H[k] !== 'string') H[k] = d.hotkeys[k]; });
@@ -150,7 +152,23 @@ function createPanel() {
   applyPanel();
   panel.loadURL(S.url);
 }
-function showPanel() { if (!alive(panel)) return; placePanel(); applyPanel(); panel.setAlwaysOnTop(true, 'screen-saver'); panel.showInactive(); sendState(); }
+// Al abrir una sección el panel toma el foco: el juego lo suelta y el ratón queda libre, sin tener que hacer Alt+Tab.
+// Al ocultar el panel, Windows devuelve el foco al juego. Con "clic a través" activo no se toma el foco.
+function grabFocus() { if (!alive(panel)) return; panel.show(); panel.focus(); if (panel.isFocused && !panel.isFocused() && panel.moveTop) { panel.moveTop(); panel.focus(); } }
+function showPanel() {
+  if (!alive(panel)) return;
+  placePanel(); applyPanel(); panel.setAlwaysOnTop(true, 'screen-saver');
+  if (S.panel.focusOnOpen && !S.panel.clickThrough) grabFocus(); else panel.showInactive();
+  sendState();
+}
+// Atajo "interactuar": si el panel no tiene el foco se lo da (el ratón queda libre); si ya lo tiene, lo oculta y el foco vuelve al juego.
+function interact() {
+  if (!alive(panel)) return;
+  if (!panel.isVisible()) { openSection(current || 'inicio'); if (!panel.isFocused || !panel.isFocused()) { S.panel.clickThrough = false; applyPanel(); grabFocus(); } return; }
+  if (panel.isFocused && panel.isFocused()) { panel.hide(); sendState(); return; }
+  if (S.panel.clickThrough) setClick(false);
+  grabFocus();
+}
 function go(page) { if (alive(panel)) panel.loadURL(new URL(page || '', S.url).toString()); }
 function openSection(id) {
   if (!SECTIONS[id] || !alive(panel)) return;
@@ -179,7 +197,7 @@ function openSettings() {
 }
 function hotkeyActions() {
   const m = {
-    bar: toggleBar, settings: openSettings, clickThrough: () => setClick(!S.panel.clickThrough),
+    bar: toggleBar, settings: openSettings, interact, clickThrough: () => setClick(!S.panel.clickThrough),
     opacityUp: () => setPanelOpacity(S.panel.opacity + 0.05), opacityDown: () => setPanelOpacity(S.panel.opacity - 0.05), reload: () => alive(panel) && panel.webContents.reload()
   };
   ORDER.forEach(id => { m[id] = () => openSection(id); });
@@ -212,6 +230,7 @@ function buildMenu() {
     { label: (vis ? 'Ocultar barra' : 'Mostrar barra') + '  (' + S.hotkeys.bar + ')', click: toggleBar },
     { label: 'Ajustes…  (' + S.hotkeys.settings + ')', click: openSettings },
     { label: 'Abrir sección', submenu: ORDER.map(id => ({ label: SECTIONS[id][0], click: () => { if (!vis) showBar(); openSection(id); } })) },
+    { label: 'Dar el ratón al panel  (' + S.hotkeys.interact + ')', click: interact },
     { label: 'Clic a través  (' + S.hotkeys.clickThrough + ')', type: 'checkbox', checked: !!S.panel.clickThrough, click: m => setClick(m.checked) },
     { label: 'Recargar', click: () => alive(panel) && panel.webContents.reload() },
     { type: 'separator' },
