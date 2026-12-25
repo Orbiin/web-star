@@ -50,6 +50,7 @@ button:hover{background:rgba(63,214,232,.14)}button.sm{height:28px;padding:0 9px
 <div class="row"><label for="ph">Alto (píxeles)</label><input type="number" id="ph" min="300" max="1600" step="20"></div>
 <div class="row"><label for="popacity">Opacidad del panel</label><input type="range" id="popacity" min="30" max="100" step="5"><span class="val" id="popv"></span></div>
 <div class="row"><label for="pzoom">Zoom del texto</label><input type="range" id="pzoom" min="50" max="200" step="10"><span class="val" id="pzv"></span></div>
+<div class="row"><label for="pfocus">Al abrir una sección, dar el ratón al panel<small>Así no hace falta Alt+Tab: el juego suelta el cursor y puedes hacer clic y escribir. Al ocultar el panel, el foco vuelve al juego</small></label><input type="checkbox" id="pfocus"></div>
 <div class="row"><label for="pct">Clic a través<small>El ratón atraviesa el panel y llega al juego</small></label><input type="checkbox" id="pct"></div>
 </section>
 
@@ -65,12 +66,12 @@ button:hover{background:rgba(63,214,232,.14)}button.sm{height:28px;padding:0 9px
 </section>
 </div>
 <script>
-const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', eventos: 'Eventos'};
+const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', firma: 'Firma de minerales', eventos: 'Eventos'};
 const ALL = Object.keys(NAMES);
-const KEYS = [['bar', 'Mostrar / ocultar la barra'], ['settings', 'Abrir estos ajustes'], ['clickThrough', 'Clic a través'], ['opacityUp', 'Panel menos transparente'], ['opacityDown', 'Panel más transparente'], ['reload', 'Recargar el panel']]
+const KEYS = [['bar', 'Mostrar / ocultar la barra'], ['settings', 'Abrir estos ajustes'], ['interact', 'Dar el ratón al panel / soltarlo'], ['clickThrough', 'Clic a través'], ['opacityUp', 'Panel menos transparente'], ['opacityDown', 'Panel más transparente'], ['reload', 'Recargar el panel']]
   .concat(ALL.map(id => [id, 'Abrir ' + NAMES[id]]));
-const DEF_KEYS = {bar: 'Control+Alt+H', settings: 'Control+Alt+S', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
-  inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7'};
+const DEF_KEYS = {bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
+  inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7', firma: 'Control+Alt+8'};
 const $ = id => document.getElementById(id);
 let S = null, failed = [], capturing = null, resetArmed = false;
 
@@ -100,7 +101,7 @@ function render() {
   setv('bopacity', Math.round(B.opacity * 100)); $('bopv').textContent = Math.round(B.opacity * 100) + ' %'; setv('accent', B.accent); setv('fade', B.fade); setv('bvisible', B.visible);
   $('r-align').hidden = B.edge === 'free'; $('r-orient').hidden = B.edge !== 'free';
   setv('dock', P.dock); setv('pw', P.width); setv('ph', P.height); setv('popacity', Math.round(P.opacity * 100)); $('popv').textContent = Math.round(P.opacity * 100) + ' %';
-  setv('pzoom', Math.round(P.zoom * 100)); $('pzv').textContent = Math.round(P.zoom * 100) + ' %'; setv('pct', P.clickThrough);
+  setv('pzoom', Math.round(P.zoom * 100)); $('pzv').textContent = Math.round(P.zoom * 100) + ' %'; setv('pct', P.clickThrough); setv('pfocus', P.focusOnOpen);
   setv('login', S.openAtLogin); setv('url', S.url);
   const vis = B.items, hid = ALL.filter(x => !vis.includes(x));
   $('items').innerHTML = vis.map((id, i) => '<div class="it"><input type="checkbox" checked data-v="' + id + '"><span>' + NAMES[id] + '</span><button class="sm" data-up="' + id + '"' + (i === 0 ? ' disabled' : '') + '>▲</button><button class="sm" data-dn="' + id + '"' + (i === vis.length - 1 ? ' disabled' : '') + '>▼</button></div>').join('') +
@@ -129,6 +130,7 @@ on('ph', 'change', e => patch({panel: {height: Number(e.target.value)}}));
 on('popacity', 'input', e => { $('popv').textContent = e.target.value + ' %'; patch({panel: {opacity: e.target.value / 100}}); });
 on('pzoom', 'input', e => { $('pzv').textContent = e.target.value + ' %'; patch({panel: {zoom: e.target.value / 100}}); });
 on('pct', 'change', e => patch({panel: {clickThrough: e.target.checked}}));
+on('pfocus', 'change', e => patch({panel: {focusOnOpen: e.target.checked}}));
 on('login', 'change', e => patch({openAtLogin: e.target.checked}));
 on('url', 'change', e => patch({url: e.target.value.trim()}));
 on('quit', 'click', () => window.sch.action('quit'));
