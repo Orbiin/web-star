@@ -1,0 +1,117 @@
+{
+  "fuente": "Tabla de firmas RS de la comunidad (Frontier Consolidated)",
+  "nota": "Firma base de cada mineral. La firma de una roca es la base multiplicada por su tamaño: x1, x2, x3...",
+  "minerales": [
+    {
+      "n": "Ice",
+      "sig": 4300
+    },
+    {
+      "n": "Aluminium",
+      "sig": 4285
+    },
+    {
+      "n": "Iron",
+      "sig": 4270
+    },
+    {
+      "n": "Silicon",
+      "sig": 4255
+    },
+    {
+      "n": "Copper",
+      "sig": 4240
+    },
+    {
+      "n": "Corundum",
+      "sig": 4225
+    },
+    {
+      "n": "Quartz",
+      "sig": 4210
+    },
+    {
+      "n": "Tin",
+      "sig": 4195
+    },
+    {
+      "n": "Hephaestanite",
+      "sig": 4180
+    },
+    {
+      "n": "Torite",
+      "sig": 3900
+    },
+    {
+      "n": "Agricium",
+      "sig": 3885
+    },
+    {
+      "n": "Tungsten",
+      "sig": 3870
+    },
+    {
+      "n": "Titanium",
+      "sig": 3855
+    },
+    {
+      "n": "Aslarite",
+      "sig": 3840
+    },
+    {
+      "n": "Laranite",
+      "sig": 3825
+    },
+    {
+      "n": "Bexalite",
+      "sig": 3600
+    },
+    {
+      "n": "Gold",
+      "sig": 3585
+    },
+    {
+      "n": "Borase",
+      "sig": 3570
+    },
+    {
+      "n": "Taranite",
+      "sig": 3555
+    },
+    {
+      "n": "Beryl",
+      "sig": 3540
+    },
+    {
+      "n": "Lindinium",
+      "sig": 3400
+    },
+    {
+      "n": "Riccite",
+      "sig": 3385
+    },
+    {
+      "n": "Ouratite",
+      "sig": 3370
+    },
+    {
+      "n": "Savrillium",
+      "sig": 3200
+    },
+    {
+      "n": "Stileron",
+      "sig": 3185
+    },
+    {
+      "n": "Quantainium",
+      "sig": 3170
+    }
+  ],
+  "otras": [
+    {
+      "n": "Roca sin mineral valioso (hipótesis)",
+      "sig": 2000,
+      "hipotesis": true
+    }
+  ]
+}
