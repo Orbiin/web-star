@@ -2,7 +2,7 @@
 // SC HUB Overlay v2: una BARRA siempre visible (configurable) + un PANEL con la web que se abre desde ella.
 // Todo son ventanas normales de Windows: NO se inyecta nada en el juego ni se lee su memoria.
 // Solo se ven sobre el juego si este va en "Borderless windowed" (ventana sin bordes).
-const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, shell, ipcMain, nativeImage, session } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, shell, ipcMain, nativeImage, session, desktopCapturer } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -16,16 +16,17 @@ const DEFAULTS = {
   url: 'https://orbiin.github.io/web-star/',
   openAtLogin: false,
   bar: { itemsVersion: 2, visible: true, edge: 'top', align: 'center', orient: 'h', size: 'normal', labels: true, opacity: 0.94, accent: '#3fd6e8', fade: false, x: null, y: null, items: ORDER.slice() },
+  sampler: { intervalMs: 3000, maxFrames: 60, area: 'center' },
   panel: { width: 520, height: 820, dock: 'right', x: null, y: null, opacity: 0.95, zoom: 1, clickThrough: false, focusOnOpen: true },
   hotkeys: {
-    bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
+    bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', sample: 'Control+Alt+P', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
     inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7', firma: 'Control+Alt+8'
   }
 };
 const ICON = 'data:image/png;base64,data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA5klEQVR4nN2XMRKEIAxF1dlDeAXtLaz27FYW9noFb6FVdmIASYCgbDoV+I8fNaSqHo7a9eC77kdKoalvrVrGzdTCPpDLBRafhy6p8LhsVogmhzhdE2s1dwM1IS4AQKQpTiFA03Agd0QD4JcrOwCIx0CUmwK661AXynTAtdsQF8QAPhEpRFkp4O5O4gIbQGotd/xHtCoJXDtUP0O6+Dx0RuGy3eNAiRzgVEsYkywF47IFlWkMcjffm4LYM4Jvfln/gf8FgGNy7OmGE6ABmoYDmhC2tX8AuFnQgHA1Ju9qzTRBXM3p43ECUuFqO1j31L8AAAAASUVORK5CYII=';
 
 let S, bar = null, panel = null, settingsWin = null, tray = null, saveTimer = null, retryTimer = null;
-let quitting = false, current = null, placing = false, lastFailed = [];
+let quitting = false, current = null, placing = false, lastFailed = [], sampling = null;
 
 const clamp = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
 const num = v => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
@@ -37,7 +38,9 @@ function normalize(u) {
   const d = JSON.parse(JSON.stringify(DEFAULTS));
   u = u && typeof u === 'object' ? u : {};
   const B = Object.assign({}, d.bar, u.bar || {}), P = Object.assign({}, d.panel, u.panel || {}), H = Object.assign({}, d.hotkeys, u.hotkeys || {});
-  const s = { url: typeof u.url === 'string' ? u.url : d.url, openAtLogin: !!u.openAtLogin, bar: B, panel: P, hotkeys: H };
+  const M = Object.assign({}, d.sampler, u.sampler || {});
+  M.intervalMs = clamp(M.intervalMs, 1000, 30000, 3000); M.maxFrames = Math.round(clamp(M.maxFrames, 5, 300, 60)); if (!['center', 'full'].includes(M.area)) M.area = 'center';
+  const s = { url: typeof u.url === 'string' ? u.url : d.url, openAtLogin: !!u.openAtLogin, bar: B, panel: P, hotkeys: H, sampler: M };
   if (!/^https:\/\//.test(s.url)) s.url = d.url;
   if (!s.url.endsWith('/')) s.url += '/';
   B.visible = !!B.visible; B.labels = !!B.labels; B.fade = !!B.fade;
@@ -63,7 +66,7 @@ function merge(base, patch) {
   const out = JSON.parse(JSON.stringify(base));
   if (!patch || typeof patch !== 'object') return out;
   ['url', 'openAtLogin'].forEach(k => { if (k in patch) out[k] = patch[k]; });
-  ['bar', 'panel', 'hotkeys'].forEach(k => { if (patch[k] && typeof patch[k] === 'object') Object.assign(out[k], patch[k]); });
+  ['bar', 'panel', 'hotkeys', 'sampler'].forEach(k => { if (patch[k] && typeof patch[k] === 'object') Object.assign(out[k], patch[k]); });
   return out;
 }
 function loadSettings() { let u = {}; try { u = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch (e) {} return normalize(u); }
@@ -72,7 +75,7 @@ function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
 
 const barVertical = () => S.bar.edge === 'left' || S.bar.edge === 'right' || (S.bar.edge === 'free' && S.bar.orient === 'v');
 const area = () => screen.getPrimaryDisplay().workArea;
-const state = () => ({ current, panel: alive(panel) && panel.isVisible(), vertical: barVertical() });
+const state = () => ({ current, panel: alive(panel) && panel.isVisible(), vertical: barVertical(), sampling: !!sampling, frames: sampling ? sampling.n : 0 });
 function sendSettings() {
   [bar, settingsWin].forEach(w => { if (alive(w)) { try { w.webContents.send('sch:settings', S, { failed: lastFailed }); } catch (e) {} } });
 }
@@ -183,6 +186,55 @@ function setClick(on) {
   toast(on ? 'Clic a través ACTIVADO: el ratón atraviesa el panel (' + S.hotkeys.clickThrough + ' para desactivarlo)' : 'Clic a través desactivado');
 }
 
+// ---------- grabador de muestras del HUD (para calibrar la lectura de pantalla) ----------
+// Guarda en una carpeta tuya imágenes de la zona central de la pantalla cada pocos segundos. No sube nada a ningún sitio.
+function samplesRoot() { return path.join(app.getPath('documents'), 'SC HUB muestras'); }
+async function grabFrame() {
+  const d = screen.getPrimaryDisplay();
+  const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
+  const srcs = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+  const src = srcs.find(s => String(s.display_id) === String(d.id)) || srcs[0];
+  return src && src.thumbnail && !src.thumbnail.isEmpty() ? src.thumbnail : null;
+}
+async function takeSample() {
+  if (!sampling || sampling.busy) return;
+  sampling.busy = true;
+  try {
+    const img = await grabFrame();
+    if (!img || !sampling) return;
+    const { width, height } = img.getSize();
+    const r = S.sampler.area === 'full' ? { x: 0, y: 0, w: 1, h: 1 } : { x: 0.25, y: 0.05, w: 0.5, h: 0.55 };   // centro del HUD, sin el chat de la izquierda
+    const crop = { x: Math.round(r.x * width), y: Math.round(r.y * height), width: Math.round(r.w * width), height: Math.round(r.h * height) };
+    const png = (r.w === 1 && r.h === 1 ? img : img.crop(crop)).toPNG();
+    sampling.n += 1;
+    const name = String(sampling.n).padStart(4, '0') + '.png';
+    fs.writeFileSync(path.join(sampling.dir, name), png);
+    sampling.rows.push(name + ',' + (Date.now() - sampling.t0));
+    sampling.screen = { width, height, scaleFactor: screen.getPrimaryDisplay().scaleFactor, crop };
+    fs.writeFileSync(path.join(sampling.dir, 'tiempos.csv'), 'archivo,ms_desde_el_inicio\n' + sampling.rows.join('\n') + '\n');
+    fs.writeFileSync(path.join(sampling.dir, 'info.json'), JSON.stringify({ intervaloMs: S.sampler.intervalMs, pantalla: sampling.screen, zona: S.sampler.area, fotogramas: sampling.n }, null, 2));
+    sendState();
+    if (sampling.n >= S.sampler.maxFrames) stopSampling();
+  } catch (e) { toast('No se pudo capturar la pantalla: ' + (e && e.message)); stopSampling(); }
+  finally { if (sampling) sampling.busy = false; }
+}
+function startSampling() {
+  if (sampling) return;
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+  const dir = path.join(samplesRoot(), 'muestras-' + stamp);
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { toast('No se pudo crear la carpeta de muestras'); return; }
+  sampling = { dir, n: 0, rows: [], t0: Date.now(), busy: false, timer: null };
+  sampling.timer = setInterval(takeSample, S.sampler.intervalMs);
+  takeSample(); sendState();
+}
+function stopSampling() {
+  if (!sampling) return;
+  clearInterval(sampling.timer); const dir = sampling.dir, n = sampling.n; sampling = null;
+  toast('Muestras guardadas: ' + n + ' imágenes en ' + dir); sendState();
+}
+function toggleSampling() { if (sampling) stopSampling(); else startSampling(); }
+function openSamples() { try { fs.mkdirSync(samplesRoot(), { recursive: true }); } catch (e) {} shell.openPath(samplesRoot()); }
+
 // ---------- ajustes ----------
 function openSettings() {
   if (alive(settingsWin)) { settingsWin.show(); settingsWin.focus(); return; }
@@ -197,7 +249,7 @@ function openSettings() {
 }
 function hotkeyActions() {
   const m = {
-    bar: toggleBar, settings: openSettings, interact, clickThrough: () => setClick(!S.panel.clickThrough),
+    bar: toggleBar, settings: openSettings, interact, sample: toggleSampling, clickThrough: () => setClick(!S.panel.clickThrough),
     opacityUp: () => setPanelOpacity(S.panel.opacity + 0.05), opacityDown: () => setPanelOpacity(S.panel.opacity - 0.05), reload: () => alive(panel) && panel.webContents.reload()
   };
   ORDER.forEach(id => { m[id] = () => openSection(id); });
@@ -231,6 +283,8 @@ function buildMenu() {
     { label: 'Ajustes…  (' + S.hotkeys.settings + ')', click: openSettings },
     { label: 'Abrir sección', submenu: ORDER.map(id => ({ label: SECTIONS[id][0], click: () => { if (!vis) showBar(); openSection(id); } })) },
     { label: 'Dar el ratón al panel  (' + S.hotkeys.interact + ')', click: interact },
+    { label: (sampling ? 'Parar la grabación de muestras' : 'Grabar muestras del HUD') + '  (' + S.hotkeys.sample + ')', click: toggleSampling },
+    { label: 'Abrir la carpeta de muestras', click: openSamples },
     { label: 'Clic a través  (' + S.hotkeys.clickThrough + ')', type: 'checkbox', checked: !!S.panel.clickThrough, click: m => setClick(m.checked) },
     { label: 'Recargar', click: () => alive(panel) && panel.webContents.reload() },
     { type: 'separator' },
@@ -264,6 +318,8 @@ ipcMain.on('sch:action', (e, name, arg) => {
   else if (name === 'hidePanel') { alive(panel) && panel.hide(); sendState(); }
   else if (name === 'reset') { S = normalize({}); save(); applyAll(); }
   else if (name === 'quit') { quitting = true; app.quit(); }
+  else if (name === 'sampleToggle') toggleSampling();
+  else if (name === 'sampleOpen') openSamples();
 });
 ipcMain.on('sch:barsize', (e, w, h) => {
   if (!alive(bar) || e.sender !== bar.webContents) return;
@@ -281,7 +337,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => showBar());
   app.on('window-all-closed', () => {});
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampling) clearInterval(sampling.timer); });
   app.whenReady().then(() => {
     S = loadSettings();
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['fileSystem', 'clipboard-sanitized-write'].includes(perm)));
