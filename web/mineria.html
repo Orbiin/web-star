@@ -120,40 +120,76 @@ const METH = {Ship: 'Nave', 'Ground Vehicle': 'Vehículo terrestre', FPS: 'A pie
 const TIER = {common: 'Común', uncommon: 'Poco común', rare: 'Raro', epic: 'Épico', legendary: 'Legendario'};
 const kindOf = m => m.kind || ((m.locs || []).some(l => l.rk === 'harvestable') ? 'harvestable' : 'mineable');
 // ---- identificar un mineral por la firma del escáner ----
-// Cada mineral tiene una firma base; la roca muestra esa firma multiplicada por su tamaño (×1, ×2, ×3…).
-const SIGMAX = 60, SIGTOL = 0.004;
+// Tabla de firmas de la comunidad (firmas.json). La firma de una roca es la firma base del mineral × su tamaño (×1, ×2, ×3…).
+// Si no se puede cargar la tabla, se usan las firmas que trae la wiki.
+let SIGS = [], SIGSRC = '';
+const SIGMAX = 20, SIGUSUAL = 10, SIGTOL = 0.001;
+const nn = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace('aluminium', 'aluminum').replace('quantainium', 'quantanium').replace(/[^a-z]/g, '');
+const mineralFor = name => { const k = nn(name); return MIN.find(m => nn(m.name) === k) || MIN.find(m => nn(m.name) && (nn(m.name).startsWith(k) || k.startsWith(nn(m.name)))) || null; };
+function buildSigs(tabla) {
+  if (tabla && tabla.minerales && tabla.minerales.length) { SIGS = tabla.minerales.map(x => ({name: x.n, sig: x.sig, m: mineralFor(x.n)})).concat((tabla.otras || []).map(x => ({name: x.n, sig: x.sig, m: null, hip: !!x.hipotesis}))); SIGSRC = 'la tabla de firmas de la comunidad (Frontier Consolidated)'; }
+  else { SIGS = MIN.filter(m => m.sig).map(m => ({name: m.name.replace(/\s*\((Ore|Raw)\)\s*$/i, ''), sig: m.sig, m})); SIGSRC = 'los datos de la wiki'; }
+  SIGS.sort((a, b) => b.sig - a.sig);
+}
 const parseSig = s => { const d = String(s).replace(/[^\d]/g, ''); return d ? Number(d) : null; };
 function sigMatches(v) {
   const out = [];
-  MIN.forEach(m => { if (!m.sig) return; const n = Math.round(v / m.sig); if (n < 1 || n > SIGMAX) return; const err = Math.abs(v - n * m.sig) / v; if (err <= SIGTOL) out.push({m, n, err}); });
-  return out.sort((a, b) => a.n - b.n || a.err - b.err);
+  SIGS.forEach(s => { const n = Math.round(v / s.sig); if (n < 1 || n > SIGMAX) return; const err = Math.abs(v - n * s.sig) / v; if (err <= SIGTOL) out.push({s, n, err}); });
+  const exact = out.filter(x => x.err === 0);      // el número del juego es exacto: si hay coincidencia exacta, las aproximadas sobran
+  return (exact.length ? exact : out).sort((a, b) => a.n - b.n || a.err - b.err);
 }
-function sigNearest(v) {
-  return MIN.filter(m => m.sig).map(m => { const n = Math.max(1, Math.round(v / m.sig)); return {m, n, err: Math.abs(v - n * m.sig) / v}; }).sort((a, b) => a.err - b.err).slice(0, 3);
+function sigNearest(v) { return SIGS.map(s => { const n = Math.max(1, Math.round(v / s.sig)); return {s, n, err: Math.abs(v - n * s.sig) / v}; }).sort((a, b) => a.err - b.err).slice(0, 3); }
+// Grupo de rocas: se supone que la firma de un grupo es la suma de la de cada roca (cada una = base × tamaño).
+function groupCombos(v) {
+  const vals = []; SIGS.filter(s => !s.hip).forEach(s => { for (let n = 1; n <= SIGUSUAL; n++) vals.push({name: s.name, n, v: s.sig * n}); });
+  const byV = new Map(); vals.forEach(x => { if (!byV.has(x.v)) byV.set(x.v, []); byV.get(x.v).push(x); });
+  const seen = new Set(), two = [], three = [], key = a => a.map(x => x.name + '×' + x.n).sort().join(' + ');
+  for (let i = 0; i < vals.length; i++) {
+    const a = vals[i]; if (a.v >= v) continue;
+    const r = byV.get(v - a.v);
+    if (r) r.forEach(b => { const k = key([a, b]); if (!seen.has(k)) { seen.add(k); two.push([a, b]); } });
+    for (let j = i; j < vals.length; j++) {
+      const b = vals[j], rest = v - a.v - b.v; if (rest <= 0) continue;
+      const c = byV.get(rest); if (!c) continue;
+      c.forEach(x => { const k = key([a, b, x]); if (!seen.has(k)) { seen.add(k); three.push([a, b, x]); } });
+    }
+  }
+  const cost = c => c.reduce((s, x) => s + x.n, 0);
+  two.sort((p, q) => cost(p) - cost(q)); three.sort((p, q) => cost(p) - cost(q));
+  return {two, three};
 }
-function bestLocs(m, k) { return m.locs.map(l => ({l, c: comb(l)})).filter(x => x.c != null).sort((a, b) => b.c - a.c).slice(0, k); }
+const comboTxt = c => c.map(x => '<b>' + esc(x.name) + '</b> ×' + x.n).join(' + ');
+function groupHtml(v, open) {
+  const g = groupCombos(v);
+  if (!g.two.length && !g.three.length) return '';
+  const li = arr => arr.slice(0, 10).map(c => '<li>' + comboTxt(c) + '</li>').join('') + (arr.length > 10 ? '<li class="m">… y ' + (arr.length - 10) + ' más</li>' : '');
+  return '<details' + (open ? ' open' : '') + ' class="card" style="margin-bottom:14px"><summary style="cursor:pointer;padding:14px 18px;font-weight:600">¿Y si es un grupo de rocas? ' + (g.two.length ? g.two.length + ' combinación(es) de 2 rocas' : '') + (g.two.length && g.three.length ? ' · ' : '') + (g.three.length ? g.three.length + ' de 3' : '') + '</summary><div style="padding:0 18px 14px">' +
+    (g.two.length ? '<div class="note">Dos rocas:</div><ul style="margin:6px 0 10px;padding-left:20px;line-height:1.7">' + li(g.two) + '</ul>' : '') +
+    (g.three.length ? '<div class="note">Tres rocas:</div><ul style="margin:6px 0 10px;padding-left:20px;line-height:1.7">' + li(g.three) + '</ul>' : '') +
+    '<div class="note">Supone que la firma de un grupo es la suma de la de cada roca. Salen primero las combinaciones con rocas más pequeñas. Escanea las rocas una a una para confirmar.</div></div></details>';
+}
+function bestLocs(m, k) { return m ? m.locs.map(l => ({l, c: comb(l)})).filter(x => x.c != null).sort((a, b) => b.c - a.c).slice(0, k) : []; }
 function sigHistory(v) { let h = []; try { h = JSON.parse(load('mn_hist', '[]')); } catch (e) {} if (v != null) { h = [v].concat(h.filter(x => x !== v)).slice(0, 8); save('mn_hist', JSON.stringify(h)); } return h; }
 function renderSig() {
   const v = parseSig($('sg').value), box = $('head'), T = {Asteroid: 'Asteroide', Moon: 'Luna', Planet: 'Planeta', Star: 'Estrella', Outpost: 'Puesto'};
-  const base = MIN.filter(m => m.sig).sort((a, b) => a.sig - b.sig);
-  if (!base.length) { box.innerHTML = ''; $('out').innerHTML = '<p class="empty">Los datos de minería no traen la firma de los minerales todavía.</p>'; return; }
+  if (!SIGS.length) { box.innerHTML = ''; $('out').innerHTML = '<p class="empty">No hay firmas disponibles todavía.</p>'; return; }
   let hl = new Set(), h = '';
   if (v == null) h = '<p class="note">Escribe el número que sale sobre la roca al escanearla (con o sin punto o coma) y te digo qué mineral es y dónde suele aparecer.</p>';
   else {
-    const ms = sigMatches(v); ms.forEach(x => hl.add(x.m.id));
-    if (!ms.length) h = '<section class="card ac-mn" style="margin-bottom:16px"><div class="bd" style="padding:16px 18px"><b>' + fmt(v) + '</b>: no coincide con ninguna firma conocida.<div class="note" style="margin-top:6px">Los más cercanos: ' + sigNearest(v).map(x => esc(x.m.name) + ' ×' + x.n + ' (' + fmt(x.n * x.m.sig) + ', difiere ' + n1(x.err * 100) + ' %)').join(' · ') + '. Puede ser una roca con mezcla de minerales o un valor mal leído.</div></div></section>';
+    const ms = sigMatches(v); ms.forEach(x => hl.add(x.s.name));
+    if (!ms.length) h = '<section class="card ac-mn" style="margin-bottom:16px"><div class="bd" style="padding:16px 18px"><b>' + fmt(v) + '</b>: no coincide con ninguna firma conocida.<div class="note" style="margin-top:6px">Los más cercanos: ' + sigNearest(v).map(x => esc(x.s.name) + ' ×' + x.n + ' (' + fmt(x.n * x.s.sig) + ', difiere ' + n1(x.err * 100) + ' %)').join(' · ') + '. Puede ser un grupo de rocas (mira abajo) o un número mal leído.</div></div></section>' + groupHtml(v, true);
     else h = ms.map((x, i) => {
-      const m = x.m, locs = bestLocs(m, 3);
-      return '<section class="card ac-mn" style="margin-bottom:12px"><div class="bd" style="padding:16px 18px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h2 style="margin:0;font-size:' + (i ? 20 : 26) + 'px">' + esc(m.name) + '</h2>' + (m.tier ? '<span class="chip p">' + esc(TIER[m.tier] || m.tier) + '</span>' : '') + '<span class="chip ' + (x.err === 0 ? 'g' : 'a') + '">' + (x.err === 0 ? 'Coincide exacta' : 'Aprox. (' + n1(x.err * 100) + ' %)') + '</span><span class="chip">Roca ×' + x.n + ' de la firma base ' + fmt(m.sig) + '</span>' + (x.n > 12 ? '<span class="chip r">tamaño poco habitual</span>' : '') + m.methods.map(y => '<span class="chip c">' + esc(METH[y] || y) + '</span>').join('') + '</div>' +
-        (locs.length ? '<div class="note" style="margin-top:10px">Dónde aparece más: ' + locs.map(z => '<b>' + esc(z.l.loc) + '</b> (' + esc((z.l.sys || '').replace(' System', '')) + ', ' + esc(T[z.l.type] || z.l.type || '') + ') ' + n2(z.c) + ' %').join(' · ') + '</div>' : '') +
-        '<div style="margin-top:10px"><a class="chip" href="mineria.html?m=' + encodeURIComponent((m.name || '').replace(/\s*\((Ore|Raw)\)\s*$/i, '')) + '">Ver todas las ubicaciones →</a></div></div></section>';
-    }).join('') + (ms.length > 1 ? '<p class="note">Varios minerales pueden dar el mismo número según el tamaño de la roca. Los primeros son los más probables (rocas de menor tamaño).</p>' : '');
+      const s = x.s, m = s.m, locs = bestLocs(m, 3);
+      return '<section class="card ac-mn" style="margin-bottom:12px"><div class="bd" style="padding:16px 18px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h2 style="margin:0;font-size:' + (i ? 20 : 28) + 'px">' + esc(s.name) + '</h2>' + (m && m.tier ? '<span class="chip p">' + esc(TIER[m.tier] || m.tier) + '</span>' : '') + (s.hip ? '<span class="chip a">Hipótesis</span>' : '') + '<span class="chip ' + (x.err === 0 ? 'g' : 'a') + '">' + (x.err === 0 ? 'Coincide exacta' : 'Aprox. (' + n1(x.err * 100) + ' %)') + '</span><span class="chip">Roca ×' + x.n + ' · firma base ' + fmt(s.sig) + '</span>' + (x.n > SIGUSUAL ? '<span class="chip r">tamaño poco habitual</span>' : '') + (m ? m.methods.map(y => '<span class="chip c">' + esc(METH[y] || y) + '</span>').join('') : '') + '</div>' +
+        (locs.length ? '<div class="note" style="margin-top:10px">Dónde aparece más: ' + locs.map(z => '<b>' + esc(z.l.loc) + '</b> (' + esc((z.l.sys || '').replace(' System', '')) + ', ' + esc(T[z.l.type] || z.l.type || '') + ') ' + n2(z.c) + ' %').join(' · ') + '</div>' : '<div class="note" style="margin-top:10px">' + (s.hip ? 'Los números 2.000, 10.000 y 14.000 que has visto no están en la tabla y son múltiplos de 2.000: lo más probable es que sean rocas sin mineral valioso. Es una suposición: confírmala escaneando una de esas rocas.' : m ? 'Sin datos de ubicación para este mineral.' : 'Este mineral no está en los datos de ubicaciones de la wiki.') + '</div>') +
+        (m ? '<div style="margin-top:10px"><a class="chip" href="mineria.html?m=' + encodeURIComponent(s.name) + '">Ver todas las ubicaciones →</a></div>' : '') + '</div></section>';
+    }).join('') + (ms.length > 1 ? '<p class="note">Varios minerales pueden dar el mismo número según el tamaño de la roca. Los primeros son los más probables (rocas de menor tamaño).</p>' : '') + groupHtml(v, false);
   }
   box.innerHTML = h;
   const hist = sigHistory(null); $('hist').hidden = !hist.length;
   $('hist').innerHTML = hist.length ? '<span class="note" style="align-self:center">Últimas firmas:</span>' + hist.map(x => '<button class="chip c" data-h="' + x + '" style="cursor:pointer">' + fmt(x) + '</button>').join('') : '';
-  $('out').innerHTML = '<table style="min-width:640px"><thead><tr><th>Mineral</th><th>Firma base</th><th>×2</th><th>×3</th><th>×4</th><th>×5</th><th>×6</th></tr></thead><tbody>' +
-    base.map(m => '<tr' + (hl.has(m.id) ? ' style="background:rgba(166,107,255,.18)"' : '') + '><td><b>' + esc(m.name) + '</b></td>' + [1, 2, 3, 4, 5, 6].map(n => '<td class="n">' + fmt(m.sig * n) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+  $('out').innerHTML = '<table style="min-width:820px"><thead><tr><th>Mineral</th>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => '<th>×' + n + '</th>').join('') + '</tr></thead><tbody>' +
+    SIGS.map(s => '<tr' + (hl.has(s.name) ? ' style="background:rgba(166,107,255,.18)"' : '') + '><td><b>' + esc(s.name) + '</b></td>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => '<td class="n">' + fmt(s.sig * n) + '</td>').join('') + '</tr>').join('') + '</tbody></table><p class="note" style="padding:0 14px 14px">Firmas de ' + SIGSRC + '.</p>';
 }
 const comb = l => (l.gp != null && l.rp != null) ? l.gp * l.rp / 100 : null;
 function sellInfo(m) {
@@ -196,13 +232,14 @@ function render() {
 }
 async function init() {
   const [d, c, mt] = await Promise.all([get('mining.json'), get('commodities.json'), get('meta.json')]);
+  let tabla = null; try { const r = await fetch('firmas.json', {cache: 'no-store'}); if (r.ok) tabla = await r.json(); } catch (e) {}
   CM = c;
   const ver = mt && mt.static_diag && mt.static_diag.version;
   if (!d || !d.minerals || !d.minerals.length) {
     const why = !d ? 'El archivo data/mining.json no existe todavía (la descarga completa de la wiki aún no ha terminado, o no se ha subido el recolector nuevo).' : d.error ? 'La descarga de minería falló: ' + esc(d.error) + '. Se reintenta sola (hasta 3 veces, cada 6 horas) o puedes forzarla con "Forzar la descarga de naves".' : 'El archivo existe pero no trae minerales.';
     $('out').innerHTML = '<p class="empty">' + why + '</p>'; $('info').textContent = 'Sin datos'; return;
   }
-  MIN = d.minerals;
+  MIN = d.minerals; buildSigs(tabla);
   const fill = () => { const ki = $('ki').value, prev = $('mi').value; $('mi').innerHTML = MIN.filter(m => !ki || kindOf(m) === ki).map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join(''); if ([...$('mi').options].some(o => o.value === prev)) $('mi').value = prev; };
   opts('sy', uniq(MIN.flatMap(m => m.locs.map(l => l.sys)))); fill();
   $('lo').innerHTML = uniq(MIN.flatMap(m => m.locs.map(l => l.loc))).map(v => '<option>' + esc(v) + '</option>').join('');
