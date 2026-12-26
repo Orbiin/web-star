@@ -59,6 +59,14 @@ button:hover{background:rgba(63,214,232,.14)}button.sm{height:28px;padding:0 9px
 <div id="keys"></div><div class="warn" id="kwarn" hidden></div>
 </section>
 
+<section><h2>Muestras del HUD</h2>
+<p class="sub" style="margin:0 0 8px">Graba imágenes de la zona central de la pantalla cada pocos segundos en <b>Documentos\SC HUB muestras</b>. Sirven para calibrar la lectura de pantalla (firma de las rocas, tiempo del salto). No se sube nada: tú decides qué enviar.</p>
+<div class="row"><label for="sint">Una imagen cada (segundos)</label><input type="number" id="sint" min="1" max="30" step="1"></div>
+<div class="row"><label for="smax">Máximo de imágenes por grabación</label><input type="number" id="smax" min="5" max="300" step="5"></div>
+<div class="row"><label for="sarea">Zona que se guarda</label><select id="sarea"><option value="center">Zona central del HUD (recomendada)</option><option value="full">Pantalla completa</option></select></div>
+<div class="row"><label>Grabación<small>También con el atajo (por defecto Ctrl+Alt+P)</small></label><button id="srec">Empezar / parar</button><button id="sopen">Abrir la carpeta</button></div>
+</section>
+
 <section><h2>General</h2>
 <div class="row"><label for="login">Iniciar con Windows</label><input type="checkbox" id="login"></div>
 <div class="row"><label for="url">Dirección de la web<small>Debe empezar por https://</small></label><input type="text" id="url"></div>
@@ -68,9 +76,9 @@ button:hover{background:rgba(63,214,232,.14)}button.sm{height:28px;padding:0 9px
 <script>
 const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', firma: 'Firma de minerales', eventos: 'Eventos'};
 const ALL = Object.keys(NAMES);
-const KEYS = [['bar', 'Mostrar / ocultar la barra'], ['settings', 'Abrir estos ajustes'], ['interact', 'Dar el ratón al panel / soltarlo'], ['clickThrough', 'Clic a través'], ['opacityUp', 'Panel menos transparente'], ['opacityDown', 'Panel más transparente'], ['reload', 'Recargar el panel']]
+const KEYS = [['bar', 'Mostrar / ocultar la barra'], ['settings', 'Abrir estos ajustes'], ['interact', 'Dar el ratón al panel / soltarlo'], ['sample', 'Grabar muestras del HUD'], ['clickThrough', 'Clic a través'], ['opacityUp', 'Panel menos transparente'], ['opacityDown', 'Panel más transparente'], ['reload', 'Recargar el panel']]
   .concat(ALL.map(id => [id, 'Abrir ' + NAMES[id]]));
-const DEF_KEYS = {bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
+const DEF_KEYS = {bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', sample: 'Control+Alt+P', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
   inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7', firma: 'Control+Alt+8'};
 const $ = id => document.getElementById(id);
 let S = null, failed = [], capturing = null, resetArmed = false;
@@ -102,7 +110,7 @@ function render() {
   $('r-align').hidden = B.edge === 'free'; $('r-orient').hidden = B.edge !== 'free';
   setv('dock', P.dock); setv('pw', P.width); setv('ph', P.height); setv('popacity', Math.round(P.opacity * 100)); $('popv').textContent = Math.round(P.opacity * 100) + ' %';
   setv('pzoom', Math.round(P.zoom * 100)); $('pzv').textContent = Math.round(P.zoom * 100) + ' %'; setv('pct', P.clickThrough); setv('pfocus', P.focusOnOpen);
-  setv('login', S.openAtLogin); setv('url', S.url);
+  const M = S.sampler || {intervalMs: 3000, maxFrames: 60, area: 'center'}; setv('sint', Math.round(M.intervalMs / 1000)); setv('smax', M.maxFrames); setv('sarea', M.area); setv('login', S.openAtLogin); setv('url', S.url);
   const vis = B.items, hid = ALL.filter(x => !vis.includes(x));
   $('items').innerHTML = vis.map((id, i) => '<div class="it"><input type="checkbox" checked data-v="' + id + '"><span>' + NAMES[id] + '</span><button class="sm" data-up="' + id + '"' + (i === 0 ? ' disabled' : '') + '>▲</button><button class="sm" data-dn="' + id + '"' + (i === vis.length - 1 ? ' disabled' : '') + '>▼</button></div>').join('') +
     hid.map(id => '<div class="it off"><input type="checkbox" data-v="' + id + '"><span>' + NAMES[id] + ' (oculto)</span></div>').join('');
@@ -131,6 +139,11 @@ on('popacity', 'input', e => { $('popv').textContent = e.target.value + ' %'; pa
 on('pzoom', 'input', e => { $('pzv').textContent = e.target.value + ' %'; patch({panel: {zoom: e.target.value / 100}}); });
 on('pct', 'change', e => patch({panel: {clickThrough: e.target.checked}}));
 on('pfocus', 'change', e => patch({panel: {focusOnOpen: e.target.checked}}));
+on('sint', 'change', e => patch({sampler: {intervalMs: Number(e.target.value) * 1000}}));
+on('smax', 'change', e => patch({sampler: {maxFrames: Number(e.target.value)}}));
+on('sarea', 'change', e => patch({sampler: {area: e.target.value}}));
+on('srec', 'click', () => window.sch.action('sampleToggle'));
+on('sopen', 'click', () => window.sch.action('sampleOpen'));
 on('login', 'change', e => patch({openAtLogin: e.target.checked}));
 on('url', 'change', e => patch({url: e.target.value.trim()}));
 on('quit', 'click', () => window.sch.action('quit'));
