@@ -59,6 +59,16 @@ button:hover{background:rgba(63,214,232,.14)}button.sm{height:28px;padding:0 9px
 <div id="keys"></div><div class="warn" id="kwarn" hidden></div>
 </section>
 
+<section><h2>Salto cuántico: tiempo de llegada</h2>
+<p class="sub" style="margin:0 0 8px">Durante el salto, el HUD muestra la distancia al destino bajo el marcador (por ejemplo <b>27.9Gm</b>) y esa distancia baja de forma continua. El overlay la lee de la pantalla y pone en la barra el tiempo que falta. Necesita el juego en <b>Borderless</b>. La primera vez descarga el lector de texto (hace falta Internet) y lo guarda.</p>
+<div class="row"><label for="etaon">Leer los saltos y mostrar el tiempo de llegada<small>También con el atajo (por defecto Ctrl+Alt+E)</small></label><input type="checkbox" id="etaon"></div>
+<div class="row"><label for="etaint">Lectura cada (segundos, sin salto)</label><select id="etaint"><option value="1000">1</option><option value="1500">1,5</option><option value="2000">2</option><option value="3000">3</option></select></div>
+<div class="row"><label>Probar la lectura<small>Fija un destino en el juego para que se vea la distancia bajo el marcador y pulsa el botón</small></label><button id="etatest">Probar ahora</button></div>
+<div id="etares" class="warn" style="color:#d6e4ee" hidden></div>
+<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Zona de lectura (avanzado, en % de la pantalla)</summary>
+<div class="row"><label>Izquierda · Arriba · Ancho · Alto</label><input type="number" id="erx" min="0" max="90" step="1" style="width:70px"><input type="number" id="ery" min="0" max="90" step="1" style="width:70px"><input type="number" id="erw" min="4" max="60" step="1" style="width:70px"><input type="number" id="erh" min="4" max="60" step="1" style="width:70px"></div></details>
+</section>
+
 <section><h2>Muestras del HUD</h2>
 <p class="sub" style="margin:0 0 8px">Graba imágenes de la zona central de la pantalla cada pocos segundos en <b>Documentos\SC HUB muestras</b>. Sirven para calibrar la lectura de pantalla (firma de las rocas, tiempo del salto). No se sube nada: tú decides qué enviar.</p>
 <div class="row"><label for="sint">Una imagen cada (segundos)</label><input type="number" id="sint" min="1" max="30" step="1"></div>
@@ -76,9 +86,9 @@ button:hover{background:rgba(63,214,232,.14)}button.sm{height:28px;padding:0 9px
 <script>
 const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', firma: 'Firma de minerales', eventos: 'Eventos'};
 const ALL = Object.keys(NAMES);
-const KEYS = [['bar', 'Mostrar / ocultar la barra'], ['settings', 'Abrir estos ajustes'], ['interact', 'Dar el ratón al panel / soltarlo'], ['sample', 'Grabar muestras del HUD'], ['clickThrough', 'Clic a través'], ['opacityUp', 'Panel menos transparente'], ['opacityDown', 'Panel más transparente'], ['reload', 'Recargar el panel']]
+const KEYS = [['bar', 'Mostrar / ocultar la barra'], ['settings', 'Abrir estos ajustes'], ['interact', 'Dar el ratón al panel / soltarlo'], ['sample', 'Grabar muestras del HUD'], ['eta', 'Leer saltos (tiempo de llegada)'], ['clickThrough', 'Clic a través'], ['opacityUp', 'Panel menos transparente'], ['opacityDown', 'Panel más transparente'], ['reload', 'Recargar el panel']]
   .concat(ALL.map(id => [id, 'Abrir ' + NAMES[id]]));
-const DEF_KEYS = {bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', sample: 'Control+Alt+P', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
+const DEF_KEYS = {bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', sample: 'Control+Alt+P', eta: 'Control+Alt+E', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
   inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7', firma: 'Control+Alt+8'};
 const $ = id => document.getElementById(id);
 let S = null, failed = [], capturing = null, resetArmed = false;
@@ -110,7 +120,7 @@ function render() {
   $('r-align').hidden = B.edge === 'free'; $('r-orient').hidden = B.edge !== 'free';
   setv('dock', P.dock); setv('pw', P.width); setv('ph', P.height); setv('popacity', Math.round(P.opacity * 100)); $('popv').textContent = Math.round(P.opacity * 100) + ' %';
   setv('pzoom', Math.round(P.zoom * 100)); $('pzv').textContent = Math.round(P.zoom * 100) + ' %'; setv('pct', P.clickThrough); setv('pfocus', P.focusOnOpen);
-  const M = S.sampler || {intervalMs: 3000, maxFrames: 60, area: 'center'}; setv('sint', Math.round(M.intervalMs / 1000)); setv('smax', M.maxFrames); setv('sarea', M.area); setv('login', S.openAtLogin); setv('url', S.url);
+  const M = S.sampler || {intervalMs: 2000, maxFrames: 90, area: 'center'}; setv('sint', Math.round(M.intervalMs / 1000)); setv('smax', M.maxFrames); setv('sarea', M.area); const EE = S.eta || {enabled: false, intervalMs: 1500, region: {x: .44, y: .5, w: .12, h: .14}}; setv('etaon', EE.enabled); setv('etaint', String(EE.intervalMs)); setv('erx', Math.round(EE.region.x * 100)); setv('ery', Math.round(EE.region.y * 100)); setv('erw', Math.round(EE.region.w * 100)); setv('erh', Math.round(EE.region.h * 100)); setv('login', S.openAtLogin); setv('url', S.url);
   const vis = B.items, hid = ALL.filter(x => !vis.includes(x));
   $('items').innerHTML = vis.map((id, i) => '<div class="it"><input type="checkbox" checked data-v="' + id + '"><span>' + NAMES[id] + '</span><button class="sm" data-up="' + id + '"' + (i === 0 ? ' disabled' : '') + '>▲</button><button class="sm" data-dn="' + id + '"' + (i === vis.length - 1 ? ' disabled' : '') + '>▼</button></div>').join('') +
     hid.map(id => '<div class="it off"><input type="checkbox" data-v="' + id + '"><span>' + NAMES[id] + ' (oculto)</span></div>').join('');
@@ -144,6 +154,19 @@ on('smax', 'change', e => patch({sampler: {maxFrames: Number(e.target.value)}}))
 on('sarea', 'change', e => patch({sampler: {area: e.target.value}}));
 on('srec', 'click', () => window.sch.action('sampleToggle'));
 on('sopen', 'click', () => window.sch.action('sampleOpen'));
+on('etaon', 'change', e => patch({eta: {enabled: e.target.checked}}));
+on('etaint', 'change', e => patch({eta: {intervalMs: Number(e.target.value)}}));
+['erx', 'ery', 'erw', 'erh'].forEach(id => on(id, 'change', () => patch({eta: {region: {x: $('erx').value / 100, y: $('ery').value / 100, w: $('erw').value / 100, h: $('erh').value / 100}}})));
+on('etatest', 'click', async () => {
+  const box = $('etares'); box.hidden = false; box.textContent = 'Leyendo la pantalla… (la primera vez puede tardar mientras se descarga el lector de texto)';
+  const r = await window.sch.etaTest();
+  if (!r) { box.textContent = 'No se pudo hacer la prueba.'; return; }
+  const esc = x => String(x).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+  box.innerHTML = (r.preview ? '<img src="' + r.preview + '" style="max-width:100%;border:1px solid #1d5b69;border-radius:6px;display:block;margin-bottom:8px">' : '') +
+    (r.error ? '<div style="color:#ff9a90">' + esc(r.error) + '</div>' : '') +
+    (r.distancia ? '<div style="color:#8fe3b3;font-size:16px"><b>Distancia leída: ' + esc(r.distancia) + '</b> (' + r.ms + ' ms, recorte ' + r.size + ')</div>' : (r.error ? '' : '<div style="color:#ffcf7a">No he encontrado una distancia en ese recorte. Fija un destino y mira hacia él, o ajusta la zona de lectura.</div>')) +
+    (r.texts && r.texts.length ? '<div class="sub" style="margin-top:6px">Texto leído: ' + r.texts.map(x => '«' + esc(x) + '»').join(' · ') + '</div>' : '');
+});
 on('login', 'change', e => patch({openAtLogin: e.target.checked}));
 on('url', 'change', e => patch({url: e.target.value.trim()}));
 on('quit', 'click', () => window.sch.action('quit'));
