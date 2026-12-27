@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>SC HUB lector de texto</title></head>
+<body>
+<!-- Ventana oculta: reconoce el texto de un recorte de pantalla con Tesseract (se descarga de jsDelivr la primera vez; después queda en caché) -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const CDN = 'https://cdn.jsdelivr.net/npm/';
+let worker = null, queue = Promise.resolve();
+
+function otsu(gray) {
+  const hist = new Array(256).fill(0); gray.forEach(v => hist[v]++);
+  const total = gray.length; let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sB = 0, wB = 0, best = 0, thr = 128;
+  for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = total - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; thr = t; } }
+  return thr;
+}
+// recorte BGRA → lienzo en blanco y negro (texto negro sobre blanco), ampliado
+function toCanvas(f, mode, scale) {
+  const w = f.w, h = f.h, d = f.data, px = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const b = d[i * 4], g = d[i * 4 + 1], r = d[i * 4 + 2];
+    const v = mode === 'min' ? Math.min(r, g, b) : mode === 'max' ? Math.max(r, g, b) : Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v; px[i * 4 + 3] = 255;
+  }
+  const small = document.createElement('canvas'); small.width = w; small.height = h; small.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0);
+  const big = document.createElement('canvas'); big.width = w * scale; big.height = h * scale;
+  const bx = big.getContext('2d'); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = 'high'; bx.drawImage(small, 0, 0, big.width, big.height);
+  const img = bx.getImageData(0, 0, big.width, big.height), gray = new Uint8Array(big.width * big.height);
+  for (let i = 0; i < gray.length; i++) gray[i] = img.data[i * 4];
+  const thr = otsu(gray); let white = 0;
+  for (let i = 0; i < gray.length; i++) { const on = gray[i] > thr; white += on ? 1 : 0; }
+  const invert = white / gray.length < 0.5;                // fondo claro, texto oscuro
+  for (let i = 0; i < gray.length; i++) { let on = gray[i] > thr; if (invert) on = !on; const v = on ? 255 : 0; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; }
+  bx.putImageData(img, 0, 0);
+  const out = document.createElement('canvas'), pad = 20; out.width = big.width + 2 * pad; out.height = big.height + 2 * pad;
+  const ox = out.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, out.width, out.height); ox.drawImage(big, pad, pad);
+  return out;
+}
+async function init() {
+  worker = await Tesseract.createWorker('eng', 1, { workerPath: CDN + 'tesseract.js@5.1.1/dist/worker.min.js', corePath: CDN + 'tesseract.js-core@5.1.0', langPath: 'https://tessdata.projectnaptha.com/4.0.0', logger: () => {} });
+  await worker.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '0123456789.,GMKkm' });
+  window.ocrBridge.ready();
+}
+window.ocrBridge.onFrame(f => {
+  queue = queue.then(async () => {
+    const t0 = performance.now(), texts = [];
+    try {
+      for (const [mode, scale] of [['max', 3], ['gray', 3]]) {
+        const r = await worker.recognize(toCanvas(f, mode, scale));
+        texts.push(String(r.data.text || '').replace(/\s+/g, ' ').trim());
+      }
+      window.ocrBridge.result({ id: f.id, texts, ms: Math.round(performance.now() - t0) });
+    } catch (e) { window.ocrBridge.result({ id: f.id, texts, error: String(e && e.message || e) }); }
+  });
+});
+if (typeof Tesseract === 'undefined') window.ocrBridge.fail('No se pudo cargar el reconocedor de texto (¿sin Internet?)');
+else init().catch(e => window.ocrBridge.fail(e && e.message || e));
+</script>
+</body></html>
