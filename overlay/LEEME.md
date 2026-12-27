@@ -24,6 +24,14 @@ En pantalla completa exclusiva el juego dibuja encima de todo y ni la barra ni e
 Al escanear una roca sale un número sobre ella (por ejemplo `15.360`). Pulsa **Firma** en la barra (o `Ctrl+Alt+8`), escribe ese número, con o sin punto o coma, y te dice **qué mineral es**, de qué tamaño es la roca (×1, ×2, ×3…) y **dónde aparece más**. Guarda las últimas firmas que has consultado.
 Si varios minerales pueden dar el mismo número, salen todos, empezando por los de roca más pequeña. También está en la web: **Minería → Por firma**.
 
+## Tiempo de llegada del salto cuántico
+Durante un salto, el HUD escribe la **distancia al destino** bajo el marcador (por ejemplo `27.9Gm`) y esa distancia **baja de forma continua**. El overlay la lee de la pantalla cada poco, calcula a qué ritmo baja y pone en la barra el tiempo que falta: `⏱ 1:42 · 15,30 Gm`. Mientras el motor todavía acelera pone `⏱ calculando…` (el tiempo sería falso), y se apaga solo al llegar o si deja de verse la distancia.
+- **Activarlo:** ⚙ → *Salto cuántico: tiempo de llegada*, o `Ctrl+Alt+E`. Viene desactivado para que no capture la pantalla sin que lo pidas.
+- **Probarlo:** fija un destino en el juego para que se vea la distancia bajo el marcador, abre los ajustes y pulsa **Probar ahora**: enseña el recorte que lee, el texto que reconoce y la distancia. Si no la encuentra, ajusta la **zona de lectura** (en % de la pantalla).
+- **La primera vez** necesita Internet: descarga el lector de texto (Tesseract, de jsDelivr) y su diccionario, y los guarda. Después sigue haciendo falta Internet solo si se borra la caché.
+- Necesita el juego en **Borderless**. Solo **mira píxeles de la pantalla**, como una captura; no toca el juego.
+- Es una estimación: se basa en el ritmo de bajada de los últimos segundos, así que al frenar al final puede variar unos segundos.
+
 ## Sin tener que salir del juego (sin Alt+Tab)
 Mientras pilotas, el juego **captura el ratón**, así que no se puede hacer clic en nada. Por eso:
 - Al abrir una sección con su atajo (`Ctrl+Alt+1` … `7`) o con el botón de la barra, **el panel toma el foco**: el juego suelta el cursor y puedes hacer clic y escribir enseguida.
@@ -53,6 +61,8 @@ Todo se aplica al momento y se guarda solo.
 | `Ctrl+Alt+1` … `7` | Abrir Inicio, Comercio, Naves, Blueprints, Misiones, Minería, Eventos |
 | `Ctrl+Alt+8` | **Firma**: abre Minería lista para escribir el número del escáner |
 | `Ctrl+Alt+Espacio` | Dar el ratón al panel / soltarlo (vuelve al juego) |
+| `Ctrl+Alt+E` | Activar / desactivar la lectura del salto (tiempo de llegada) |
+| `Ctrl+Alt+P` | Grabar muestras del HUD |
 | `Ctrl+Alt+J` | Clic a través: el ratón atraviesa el panel y llega al juego |
 | `Ctrl+Alt+↑` / `↓` | Panel menos / más transparente |
 | `Ctrl+Alt+R` | Recargar el panel |
