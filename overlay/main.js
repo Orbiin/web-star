@@ -5,6 +5,7 @@
 const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, shell, ipcMain, nativeImage, session, desktopCapturer } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { parseDistance, fmtDistance, EtaTracker } = require('./eta.js');
 
 const SECTIONS = {
   inicio: ['Inicio', ''], comercio: ['Comercio', 'comercio.html'], naves: ['Naves', 'naves.html'], blueprints: ['Blueprints', 'blueprints.html'],
@@ -16,10 +17,11 @@ const DEFAULTS = {
   url: 'https://orbiin.github.io/web-star/',
   openAtLogin: false,
   bar: { itemsVersion: 2, visible: true, edge: 'top', align: 'center', orient: 'h', size: 'normal', labels: true, opacity: 0.94, accent: '#3fd6e8', fade: false, x: null, y: null, items: ORDER.slice() },
-  sampler: { intervalMs: 3000, maxFrames: 60, area: 'center' },
+  eta: { enabled: false, intervalMs: 1500, region: { x: 0.44, y: 0.50, w: 0.12, h: 0.14 } },
+  sampler: { intervalMs: 2000, maxFrames: 90, area: 'center' },
   panel: { width: 520, height: 820, dock: 'right', x: null, y: null, opacity: 0.95, zoom: 1, clickThrough: false, focusOnOpen: true },
   hotkeys: {
-    bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', sample: 'Control+Alt+P', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
+    bar: 'Control+Alt+H', settings: 'Control+Alt+S', interact: 'Control+Alt+Space', sample: 'Control+Alt+P', eta: 'Control+Alt+E', clickThrough: 'Control+Alt+J', opacityUp: 'Control+Alt+Up', opacityDown: 'Control+Alt+Down', reload: 'Control+Alt+R',
     inicio: 'Control+Alt+1', comercio: 'Control+Alt+2', naves: 'Control+Alt+3', blueprints: 'Control+Alt+4', misiones: 'Control+Alt+5', mineria: 'Control+Alt+6', eventos: 'Control+Alt+7', firma: 'Control+Alt+8'
   }
 };
@@ -27,6 +29,8 @@ const ICON = 'data:image/png;base64,data:image/png;base64,iVBORw0KGgoAAAANSUhEUg
 
 let S, bar = null, panel = null, settingsWin = null, tray = null, saveTimer = null, retryTimer = null;
 let quitting = false, current = null, placing = false, lastFailed = [], sampling = null;
+let ocr = null, ocrReady = false, ocrError = null, ocrTimer = null, etaLoop = null, etaUi = null, etaBusy = false, frameId = 0, etaState = { active: false };
+const pendingOcr = new Map(), tracker = new EtaTracker();
 
 const clamp = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
 const num = v => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
@@ -39,8 +43,11 @@ function normalize(u) {
   u = u && typeof u === 'object' ? u : {};
   const B = Object.assign({}, d.bar, u.bar || {}), P = Object.assign({}, d.panel, u.panel || {}), H = Object.assign({}, d.hotkeys, u.hotkeys || {});
   const M = Object.assign({}, d.sampler, u.sampler || {});
-  M.intervalMs = clamp(M.intervalMs, 1000, 30000, 3000); M.maxFrames = Math.round(clamp(M.maxFrames, 5, 300, 60)); if (!['center', 'full'].includes(M.area)) M.area = 'center';
-  const s = { url: typeof u.url === 'string' ? u.url : d.url, openAtLogin: !!u.openAtLogin, bar: B, panel: P, hotkeys: H, sampler: M };
+  M.intervalMs = clamp(M.intervalMs, 1000, 30000, 2000); M.maxFrames = Math.round(clamp(M.maxFrames, 5, 300, 90)); if (!['center', 'full'].includes(M.area)) M.area = 'center';
+  const E = Object.assign({}, d.eta, u.eta || {}); E.region = Object.assign({}, d.eta.region, (u.eta || {}).region || {});
+  E.enabled = !!E.enabled; E.intervalMs = clamp(E.intervalMs, 500, 5000, 1500);
+  E.region = { x: clamp(E.region.x, 0, 0.9, 0.44), y: clamp(E.region.y, 0, 0.9, 0.5), w: clamp(E.region.w, 0.04, 0.6, 0.12), h: clamp(E.region.h, 0.04, 0.6, 0.14) };
+  const s = { url: typeof u.url === 'string' ? u.url : d.url, openAtLogin: !!u.openAtLogin, bar: B, panel: P, hotkeys: H, sampler: M, eta: E };
   if (!/^https:\/\//.test(s.url)) s.url = d.url;
   if (!s.url.endsWith('/')) s.url += '/';
   B.visible = !!B.visible; B.labels = !!B.labels; B.fade = !!B.fade;
@@ -67,6 +74,7 @@ function merge(base, patch) {
   if (!patch || typeof patch !== 'object') return out;
   ['url', 'openAtLogin'].forEach(k => { if (k in patch) out[k] = patch[k]; });
   ['bar', 'panel', 'hotkeys', 'sampler'].forEach(k => { if (patch[k] && typeof patch[k] === 'object') Object.assign(out[k], patch[k]); });
+  if (patch.eta && typeof patch.eta === 'object') { const rg = patch.eta.region; Object.assign(out.eta, patch.eta); out.eta.region = Object.assign({}, base.eta.region, rg || {}); }
   return out;
 }
 function loadSettings() { let u = {}; try { u = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch (e) {} return normalize(u); }
@@ -75,7 +83,7 @@ function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
 
 const barVertical = () => S.bar.edge === 'left' || S.bar.edge === 'right' || (S.bar.edge === 'free' && S.bar.orient === 'v');
 const area = () => screen.getPrimaryDisplay().workArea;
-const state = () => ({ current, panel: alive(panel) && panel.isVisible(), vertical: barVertical(), sampling: !!sampling, frames: sampling ? sampling.n : 0 });
+const state = () => ({ current, panel: alive(panel) && panel.isVisible(), vertical: barVertical(), sampling: !!sampling, frames: sampling ? sampling.n : 0, eta: etaState });
 function sendSettings() {
   [bar, settingsWin].forEach(w => { if (alive(w)) { try { w.webContents.send('sch:settings', S, { failed: lastFailed }); } catch (e) {} } });
 }
@@ -203,7 +211,7 @@ async function takeSample() {
     const img = await grabFrame();
     if (!img || !sampling) return;
     const { width, height } = img.getSize();
-    const r = S.sampler.area === 'full' ? { x: 0, y: 0, w: 1, h: 1 } : { x: 0.25, y: 0.05, w: 0.5, h: 0.55 };   // centro del HUD, sin el chat de la izquierda
+    const r = S.sampler.area === 'full' ? { x: 0, y: 0, w: 1, h: 1 } : { x: 0.25, y: 0.05, w: 0.5, h: 0.65 };   // centro del HUD (pin de firma, etiqueta de distancia del salto, estado), sin el chat de la izquierda
     const crop = { x: Math.round(r.x * width), y: Math.round(r.y * height), width: Math.round(r.w * width), height: Math.round(r.h * height) };
     const png = (r.w === 1 && r.h === 1 ? img : img.crop(crop)).toPNG();
     sampling.n += 1;
@@ -235,6 +243,69 @@ function stopSampling() {
 function toggleSampling() { if (sampling) stopSampling(); else startSampling(); }
 function openSamples() { try { fs.mkdirSync(samplesRoot(), { recursive: true }); } catch (e) {} shell.openPath(samplesRoot()); }
 
+// ---------- tiempo de llegada del salto cuántico (lectura de pantalla) ----------
+// Cada pocos segundos recorta la zona donde el HUD escribe la distancia al destino ("27.9Gm"), la lee con un reconocedor de texto
+// (ventana oculta ocr.html) y, como esa distancia baja de forma continua durante el salto, calcula el tiempo que falta.
+function ensureOcr() {
+  if (alive(ocr)) return;
+  ocrReady = false; ocrError = null;
+  ocr = new BrowserWindow({ show: false, width: 300, height: 200, webPreferences: { preload: path.join(__dirname, 'preload-ocr.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  ocr.webContents.on('will-navigate', e => e.preventDefault());
+  ocr.loadFile(path.join(__dirname, 'ocr.html'));
+  ocr.on('closed', () => { ocr = null; ocrReady = false; pendingOcr.forEach(f => f({ error: 'el lector de texto se cerró' })); pendingOcr.clear(); });
+}
+function closeOcr() { clearTimeout(ocrTimer); if (alive(ocr)) ocr.destroy(); ocr = null; ocrReady = false; }
+function scheduleOcrClose() { clearTimeout(ocrTimer); ocrTimer = setTimeout(() => { if (!S.eta.enabled) closeOcr(); }, 30000); }
+function waitOcrReady(ms) { return new Promise(res => { const t0 = Date.now(), iv = setInterval(() => { if (ocrReady || ocrError || Date.now() - t0 > ms) { clearInterval(iv); res(ocrReady); } }, 100); }); }
+function ocrFrame(f) {
+  return new Promise(res => {
+    if (!alive(ocr) || !ocrReady) return res({ error: ocrError || 'el lector de texto aún no está listo' });
+    const id = ++frameId, to = setTimeout(() => { pendingOcr.delete(id); res({ error: 'tiempo agotado' }); }, 20000);
+    pendingOcr.set(id, r => { clearTimeout(to); res(r); });
+    ocr.webContents.send('ocr:frame', { id, w: f.w, h: f.h, data: f.data });
+  });
+}
+async function captureEta() {
+  const img = await grabFrame(); if (!img) return null;
+  const { width, height } = img.getSize(), r = S.eta.region;
+  const x = Math.min(width - 20, Math.round(r.x * width)), y = Math.min(height - 20, Math.round(r.y * height));
+  const c = img.crop({ x, y, width: Math.max(20, Math.min(width - x, Math.round(r.w * width))), height: Math.max(20, Math.min(height - y, Math.round(r.h * height))) });
+  const sz = c.getSize();
+  return { w: sz.width, h: sz.height, data: c.toBitmap(), crop: c };
+}
+function voteKm(texts) {                                   // la lectura más repetida entre las variantes de preproceso
+  const c = new Map();
+  (texts || []).map(parseDistance).filter(v => v != null).forEach(v => { const k = Number(v.toPrecision(3)); c.set(k, (c.get(k) || 0) + 1); });
+  let best = null, n = 0; c.forEach((cnt, k) => { if (cnt > n) { n = cnt; best = k; } });
+  return best;
+}
+function publishEta(force) {
+  const st = tracker.state(Date.now());
+  const changed = JSON.stringify(st) !== JSON.stringify(etaState);
+  etaState = st; if (changed || force) sendState();
+}
+function etaSchedule(ms) { clearTimeout(etaLoop); if (S.eta.enabled) etaLoop = setTimeout(etaTick, ms); }
+async function etaTick() {
+  if (!S.eta.enabled) return;
+  if (etaBusy) return etaSchedule(500);
+  etaBusy = true;
+  try {
+    if (!ocrReady) { ensureOcr(); await waitOcrReady(3000); }
+    if (ocrReady) {
+      const f = await captureEta();
+      if (f) { const km = voteKm((await ocrFrame(f)).texts); if (km != null) tracker.add(Date.now(), km); }
+    }
+  } catch (e) { /* un fallo suelto no para la lectura */ }
+  etaBusy = false; publishEta(false);
+  etaSchedule(etaState.active ? Math.min(1000, S.eta.intervalMs) : S.eta.intervalMs);
+}
+function etaSync() {
+  clearTimeout(etaLoop); clearInterval(etaUi); etaUi = null;
+  if (S.eta.enabled) { ensureOcr(); etaSchedule(1000); etaUi = setInterval(() => publishEta(false), 1000); }
+  else { tracker.reset(); closeOcr(); if (etaState.active || etaState.calculating) { etaState = { active: false }; sendState(); } }
+}
+function toggleEta() { S.eta.enabled = !S.eta.enabled; save(); etaSync(); sendSettings(); sendState(); toast(S.eta.enabled ? 'Lectura de saltos ACTIVADA' : 'Lectura de saltos desactivada'); }
+
 // ---------- ajustes ----------
 function openSettings() {
   if (alive(settingsWin)) { settingsWin.show(); settingsWin.focus(); return; }
@@ -249,7 +320,7 @@ function openSettings() {
 }
 function hotkeyActions() {
   const m = {
-    bar: toggleBar, settings: openSettings, interact, sample: toggleSampling, clickThrough: () => setClick(!S.panel.clickThrough),
+    bar: toggleBar, settings: openSettings, interact, sample: toggleSampling, eta: toggleEta, clickThrough: () => setClick(!S.panel.clickThrough),
     opacityUp: () => setPanelOpacity(S.panel.opacity + 0.05), opacityDown: () => setPanelOpacity(S.panel.opacity - 0.05), reload: () => alive(panel) && panel.webContents.reload()
   };
   ORDER.forEach(id => { m[id] = () => openSection(id); });
@@ -272,6 +343,7 @@ function applyAll() {
   if (alive(bar)) { placeBar(); if (S.bar.visible && !bar.isVisible()) showBar(); else if (!S.bar.visible && bar.isVisible()) hideBar(); }
   if (alive(panel)) { applyPanel(); if (panel.isVisible()) placePanel(); }
   try { app.setLoginItemSettings({ openAtLogin: !!S.openAtLogin }); } catch (e) {}
+  etaSync();
   sendSettings(); sendState();
 }
 
@@ -285,6 +357,7 @@ function buildMenu() {
     { label: 'Dar el ratón al panel  (' + S.hotkeys.interact + ')', click: interact },
     { label: (sampling ? 'Parar la grabación de muestras' : 'Grabar muestras del HUD') + '  (' + S.hotkeys.sample + ')', click: toggleSampling },
     { label: 'Abrir la carpeta de muestras', click: openSamples },
+    { label: 'Leer saltos cuánticos (tiempo de llegada)  (' + S.hotkeys.eta + ')', type: 'checkbox', checked: !!S.eta.enabled, click: toggleEta },
     { label: 'Clic a través  (' + S.hotkeys.clickThrough + ')', type: 'checkbox', checked: !!S.panel.clickThrough, click: m => setClick(m.checked) },
     { label: 'Recargar', click: () => alive(panel) && panel.webContents.reload() },
     { type: 'separator' },
@@ -321,6 +394,23 @@ ipcMain.on('sch:action', (e, name, arg) => {
   else if (name === 'sampleToggle') toggleSampling();
   else if (name === 'sampleOpen') openSamples();
 });
+ipcMain.handle('sch:etatest', async e => {
+  if (!ours(e)) return null;
+  const t0 = Date.now();
+  try {
+    ensureOcr();
+    if (!(await waitOcrReady(30000))) return { error: ocrError || 'El lector de texto no ha podido arrancar (la primera vez necesita Internet para descargarlo).' };
+    const f = await captureEta();
+    if (!f) return { error: 'No se pudo capturar la pantalla (¿el juego va en pantalla completa exclusiva?).' };
+    const preview = f.crop.resize({ width: Math.min(640, f.w * 2) }).toDataURL();
+    const r = await ocrFrame(f), km = voteKm(r.texts);
+    if (!S.eta.enabled) scheduleOcrClose();
+    return { preview, texts: r.texts || [], km, distancia: km != null ? fmtDistance(km) : null, ms: Date.now() - t0, error: r.error || null, size: f.w + '×' + f.h };
+  } catch (err) { return { error: String((err && err.message) || err) }; }
+});
+ipcMain.on('ocr:ready', e => { if (alive(ocr) && e.sender === ocr.webContents) ocrReady = true; });
+ipcMain.on('ocr:fail', (e, msg) => { if (alive(ocr) && e.sender === ocr.webContents) ocrError = String(msg); });
+ipcMain.on('ocr:result', (e, r) => { if (alive(ocr) && e.sender === ocr.webContents && r) { const p = pendingOcr.get(r.id); if (p) { pendingOcr.delete(r.id); p(r); } } });
 ipcMain.on('sch:barsize', (e, w, h) => {
   if (!alive(bar) || e.sender !== bar.webContents) return;
   bar.setSize(Math.round(clamp(w, 40, 1400, 420)), Math.round(clamp(h, 30, 1400, 56))); placeBar();
@@ -337,11 +427,11 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => showBar());
   app.on('window-all-closed', () => {});
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampling) clearInterval(sampling.timer); });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampling) clearInterval(sampling.timer); clearTimeout(etaLoop); clearInterval(etaUi); });
   app.whenReady().then(() => {
     S = loadSettings();
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['fileSystem', 'clipboard-sanitized-write'].includes(perm)));
-    createPanel(); createBar(); createTray(); registerHotkeys();
+    createPanel(); createBar(); createTray(); registerHotkeys(); etaSync();
     try { app.setLoginItemSettings({ openAtLogin: !!S.openAtLogin }); } catch (e) {}
     if (S.bar.visible) bar.once('ready-to-show', showBar);
     if (lastFailed.length) setTimeout(openSettings, 1500);       // si un atajo está ocupado, abre los ajustes para cambiarlo
