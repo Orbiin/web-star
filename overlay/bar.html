@@ -24,12 +24,13 @@ button:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,#
 button.on{background:var(--ac);color:#04202a;border-color:var(--ac)}button.on i{color:#04202a}
 body.nolabels button{padding:0}
 body.v button{width:100%}
+#eta{color:var(--ac);font:700 13px system-ui,sans-serif;white-space:nowrap;padding:0 6px}
 #rec{color:#ff6b5e;font:700 11px system-ui,sans-serif;letter-spacing:.08em;animation:bl 1.2s infinite}@keyframes bl{50%{opacity:.35}}
 #gear,#hide{min-width:var(--bh);padding:0;color:#9fb4c4}
 </style>
 </head>
 <body>
-<div id="cap"><div class="grip" title="Arrastra para mover la barra">⋮⋮</div><div id="items"></div><span id="rec" hidden title="Grabando muestras del HUD">● REC</span><div class="sep"></div><button id="gear" title="Ajustes">⚙</button><button id="hide" title="Ocultar la barra">✕</button></div>
+<div id="cap"><div class="grip" title="Arrastra para mover la barra">⋮⋮</div><div id="items"></div><span id="eta" hidden title="Tiempo estimado hasta llegar"></span><span id="rec" hidden title="Grabando muestras del HUD">● REC</span><div class="sep"></div><button id="gear" title="Ajustes">⚙</button><button id="hide" title="Ocultar la barra">✕</button></div>
 <script>
 const ICONS = {inicio: '⌂', comercio: '⇄', naves: '➤', blueprints: '▤', misiones: '✦', mineria: '◈', firma: '◎', eventos: '☢'};
 const NAMES = {inicio: 'Inicio', comercio: 'Comercio', naves: 'Naves', blueprints: 'Blueprints', misiones: 'Misiones', mineria: 'Minería', firma: 'Firma', eventos: 'Eventos'};
@@ -42,6 +43,8 @@ function render() {
   b.dataset.size = B.size; b.classList.toggle('v', isV(S)); b.classList.toggle('fade', !!B.fade); b.classList.toggle('nolabels', !B.labels);
   document.getElementById('items').innerHTML = B.items.map(id =>
     '<button data-s="' + id + '" class="' + (ST.panel && ST.current === id ? 'on' : '') + '" title="' + NAMES[id] + ' (' + (S.hotkeys[id] || 'sin atajo') + ')"><i>' + ICONS[id] + '</i>' + (B.labels ? '<span>' + NAMES[id] + '</span>' : '') + '</button>').join('');
+  const eta = document.getElementById('eta'), e = ST.eta;
+  eta.hidden = !(e && e.active); if (e && e.active) eta.textContent = e.calculating ? '⏱ calculando…' : '⏱ ' + e.text + ' · ' + e.dist;
   document.getElementById('rec').hidden = !ST.sampling; document.getElementById('rec').textContent = '● REC ' + (ST.frames || 0);
   requestAnimationFrame(() => { const r = document.getElementById('cap').getBoundingClientRect(); window.sch.barSize(Math.ceil(r.width) + 6, Math.ceil(r.height) + 6); });
 }
