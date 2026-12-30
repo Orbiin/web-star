@@ -21,11 +21,11 @@
       "main.js",
       "preload.js",
       "preload-ui.js",
-      "preload-ocr.js",
       "eta.js",
+      "hudreader.js",
+      "hudfont.json",
       "bar.html",
       "settings.html",
-      "ocr.html",
       "package.json"
     ],
     "directories": {
