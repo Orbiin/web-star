@@ -5,7 +5,8 @@
 const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, shell, ipcMain, nativeImage, session, desktopCapturer } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { parseDistance, fmtDistance, EtaTracker } = require('./eta.js');
+const { fmtDistance, EtaTracker } = require('./eta.js');
+const { readDistance } = require('./hudreader.js');
 
 const SECTIONS = {
   inicio: ['Inicio', ''], comercio: ['Comercio', 'comercio.html'], naves: ['Naves', 'naves.html'], blueprints: ['Blueprints', 'blueprints.html'],
@@ -29,8 +30,8 @@ const ICON = 'data:image/png;base64,data:image/png;base64,iVBORw0KGgoAAAANSUhEUg
 
 let S, bar = null, panel = null, settingsWin = null, tray = null, saveTimer = null, retryTimer = null;
 let quitting = false, current = null, placing = false, lastFailed = [], sampling = null;
-let ocr = null, ocrReady = false, ocrError = null, ocrTimer = null, etaLoop = null, etaUi = null, etaBusy = false, frameId = 0, etaState = { active: false };
-const pendingOcr = new Map(), tracker = new EtaTracker();
+let etaLoop = null, etaUi = null, etaBusy = false, etaState = { active: false }, HUDFONT = null, fontError = null;
+const tracker = new EtaTracker();
 
 const clamp = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
 const num = v => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
@@ -244,26 +245,11 @@ function toggleSampling() { if (sampling) stopSampling(); else startSampling(); 
 function openSamples() { try { fs.mkdirSync(samplesRoot(), { recursive: true }); } catch (e) {} shell.openPath(samplesRoot()); }
 
 // ---------- tiempo de llegada del salto cuántico (lectura de pantalla) ----------
-// Cada pocos segundos recorta la zona donde el HUD escribe la distancia al destino ("27.9Gm"), la lee con un reconocedor de texto
-// (ventana oculta ocr.html) y, como esa distancia baja de forma continua durante el salto, calcula el tiempo que falta.
-function ensureOcr() {
-  if (alive(ocr)) return;
-  ocrReady = false; ocrError = null;
-  ocr = new BrowserWindow({ show: false, width: 300, height: 200, webPreferences: { preload: path.join(__dirname, 'preload-ocr.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
-  ocr.webContents.on('will-navigate', e => e.preventDefault());
-  ocr.loadFile(path.join(__dirname, 'ocr.html'));
-  ocr.on('closed', () => { ocr = null; ocrReady = false; pendingOcr.forEach(f => f({ error: 'el lector de texto se cerró' })); pendingOcr.clear(); });
-}
-function closeOcr() { clearTimeout(ocrTimer); if (alive(ocr)) ocr.destroy(); ocr = null; ocrReady = false; }
-function scheduleOcrClose() { clearTimeout(ocrTimer); ocrTimer = setTimeout(() => { if (!S.eta.enabled) closeOcr(); }, 30000); }
-function waitOcrReady(ms) { return new Promise(res => { const t0 = Date.now(), iv = setInterval(() => { if (ocrReady || ocrError || Date.now() - t0 > ms) { clearInterval(iv); res(ocrReady); } }, 100); }); }
-function ocrFrame(f) {
-  return new Promise(res => {
-    if (!alive(ocr) || !ocrReady) return res({ error: ocrError || 'el lector de texto aún no está listo' });
-    const id = ++frameId, to = setTimeout(() => { pendingOcr.delete(id); res({ error: 'tiempo agotado' }); }, 20000);
-    pendingOcr.set(id, r => { clearTimeout(to); res(r); });
-    ocr.webContents.send('ocr:frame', { id, w: f.w, h: f.h, data: f.data });
-  });
+// Cada pocos segundos recorta la zona donde el HUD escribe la distancia al destino ("27.9Gm"), la lee con el lector propio (hudreader.js,
+// sin Internet) y, como esa distancia baja de forma continua durante el salto, calcula el tiempo que falta (eta.js).
+function loadFont() {
+  try { HUDFONT = JSON.parse(fs.readFileSync(path.join(__dirname, 'hudfont.json'), 'utf8')); fontError = null; }
+  catch (e) { HUDFONT = null; fontError = 'Falta el archivo hudfont.json (las muestras de la letra del HUD): ' + (e && e.message); }
 }
 async function captureEta() {
   const img = await grabFrame(); if (!img) return null;
@@ -273,12 +259,7 @@ async function captureEta() {
   const sz = c.getSize();
   return { w: sz.width, h: sz.height, data: c.toBitmap(), crop: c };
 }
-function voteKm(texts) {                                   // la lectura más repetida entre las variantes de preproceso
-  const c = new Map();
-  (texts || []).map(parseDistance).filter(v => v != null).forEach(v => { const k = Number(v.toPrecision(3)); c.set(k, (c.get(k) || 0) + 1); });
-  let best = null, n = 0; c.forEach((cnt, k) => { if (cnt > n) { n = cnt; best = k; } });
-  return best;
-}
+function readFrame(f) { return HUDFONT ? readDistance(f.data, f.w, f.h, HUDFONT, { maxDist: 8 }) : null; }
 function publishEta(force) {
   const st = tracker.state(Date.now());
   const changed = JSON.stringify(st) !== JSON.stringify(etaState);
@@ -290,19 +271,16 @@ async function etaTick() {
   if (etaBusy) return etaSchedule(500);
   etaBusy = true;
   try {
-    if (!ocrReady) { ensureOcr(); await waitOcrReady(3000); }
-    if (ocrReady) {
-      const f = await captureEta();
-      if (f) { const km = voteKm((await ocrFrame(f)).texts); if (km != null) tracker.add(Date.now(), km); }
-    }
+    const f = await captureEta();
+    if (f) { const r = readFrame(f); if (r) tracker.add(Date.now(), r.km); }
   } catch (e) { /* un fallo suelto no para la lectura */ }
   etaBusy = false; publishEta(false);
   etaSchedule(etaState.active ? Math.min(1000, S.eta.intervalMs) : S.eta.intervalMs);
 }
 function etaSync() {
   clearTimeout(etaLoop); clearInterval(etaUi); etaUi = null;
-  if (S.eta.enabled) { ensureOcr(); etaSchedule(1000); etaUi = setInterval(() => publishEta(false), 1000); }
-  else { tracker.reset(); closeOcr(); if (etaState.active || etaState.calculating) { etaState = { active: false }; sendState(); } }
+  if (S.eta.enabled) { if (!HUDFONT) loadFont(); etaSchedule(1000); etaUi = setInterval(() => publishEta(false), 1000); }
+  else { tracker.reset(); if (etaState.active || etaState.calculating) { etaState = { active: false }; sendState(); } }
 }
 function toggleEta() { S.eta.enabled = !S.eta.enabled; save(); etaSync(); sendSettings(); sendState(); toast(S.eta.enabled ? 'Lectura de saltos ACTIVADA' : 'Lectura de saltos desactivada'); }
 
@@ -398,19 +376,15 @@ ipcMain.handle('sch:etatest', async e => {
   if (!ours(e)) return null;
   const t0 = Date.now();
   try {
-    ensureOcr();
-    if (!(await waitOcrReady(30000))) return { error: ocrError || 'El lector de texto no ha podido arrancar (la primera vez necesita Internet para descargarlo).' };
+    if (!HUDFONT) loadFont();
+    if (!HUDFONT) return { error: fontError };
     const f = await captureEta();
     if (!f) return { error: 'No se pudo capturar la pantalla (¿el juego va en pantalla completa exclusiva?).' };
     const preview = f.crop.resize({ width: Math.min(640, f.w * 2) }).toDataURL();
-    const r = await ocrFrame(f), km = voteKm(r.texts);
-    if (!S.eta.enabled) scheduleOcrClose();
-    return { preview, texts: r.texts || [], km, distancia: km != null ? fmtDistance(km) : null, ms: Date.now() - t0, error: r.error || null, size: f.w + '×' + f.h };
+    const r = readFrame(f);
+    return { preview, text: r ? r.text : null, km: r ? r.km : null, distancia: r ? fmtDistance(r.km) : null, ms: Date.now() - t0, size: f.w + '×' + f.h, worst: r ? r.worst : null, error: null };
   } catch (err) { return { error: String((err && err.message) || err) }; }
 });
-ipcMain.on('ocr:ready', e => { if (alive(ocr) && e.sender === ocr.webContents) ocrReady = true; });
-ipcMain.on('ocr:fail', (e, msg) => { if (alive(ocr) && e.sender === ocr.webContents) ocrError = String(msg); });
-ipcMain.on('ocr:result', (e, r) => { if (alive(ocr) && e.sender === ocr.webContents && r) { const p = pendingOcr.get(r.id); if (p) { pendingOcr.delete(r.id); p(r); } } });
 ipcMain.on('sch:barsize', (e, w, h) => {
   if (!alive(bar) || e.sender !== bar.webContents) return;
   bar.setSize(Math.round(clamp(w, 40, 1400, 420)), Math.round(clamp(h, 30, 1400, 56))); placeBar();
