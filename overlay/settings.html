@@ -60,7 +60,7 @@ button:hover{background:rgba(63,214,232,.14)}button.sm{height:28px;padding:0 9px
 </section>
 
 <section><h2>Salto cuántico: tiempo de llegada</h2>
-<p class="sub" style="margin:0 0 8px">Durante el salto, el HUD muestra la distancia al destino bajo el marcador (por ejemplo <b>27.9Gm</b>) y esa distancia baja de forma continua. El overlay la lee de la pantalla y pone en la barra el tiempo que falta. Necesita el juego en <b>Borderless</b>. La primera vez descarga el lector de texto (hace falta Internet) y lo guarda.</p>
+<p class="sub" style="margin:0 0 8px">Durante el salto, el HUD muestra la distancia al destino bajo el marcador (por ejemplo <b>27.9Gm</b>) y esa distancia baja de forma continua. El overlay la lee de la pantalla y pone en la barra el tiempo que falta. Necesita el juego en <b>Borderless</b>. No necesita Internet.</p>
 <div class="row"><label for="etaon">Leer los saltos y mostrar el tiempo de llegada<small>También con el atajo (por defecto Ctrl+Alt+E)</small></label><input type="checkbox" id="etaon"></div>
 <div class="row"><label for="etaint">Lectura cada (segundos, sin salto)</label><select id="etaint"><option value="1000">1</option><option value="1500">1,5</option><option value="2000">2</option><option value="3000">3</option></select></div>
 <div class="row"><label>Probar la lectura<small>Fija un destino en el juego para que se vea la distancia bajo el marcador y pulsa el botón</small></label><button id="etatest">Probar ahora</button></div>
@@ -158,14 +158,13 @@ on('etaon', 'change', e => patch({eta: {enabled: e.target.checked}}));
 on('etaint', 'change', e => patch({eta: {intervalMs: Number(e.target.value)}}));
 ['erx', 'ery', 'erw', 'erh'].forEach(id => on(id, 'change', () => patch({eta: {region: {x: $('erx').value / 100, y: $('ery').value / 100, w: $('erw').value / 100, h: $('erh').value / 100}}})));
 on('etatest', 'click', async () => {
-  const box = $('etares'); box.hidden = false; box.textContent = 'Leyendo la pantalla… (la primera vez puede tardar mientras se descarga el lector de texto)';
+  const box = $('etares'); box.hidden = false; box.textContent = 'Leyendo la pantalla…';
   const r = await window.sch.etaTest();
   if (!r) { box.textContent = 'No se pudo hacer la prueba.'; return; }
   const esc = x => String(x).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
   box.innerHTML = (r.preview ? '<img src="' + r.preview + '" style="max-width:100%;border:1px solid #1d5b69;border-radius:6px;display:block;margin-bottom:8px">' : '') +
     (r.error ? '<div style="color:#ff9a90">' + esc(r.error) + '</div>' : '') +
-    (r.distancia ? '<div style="color:#8fe3b3;font-size:16px"><b>Distancia leída: ' + esc(r.distancia) + '</b> (' + r.ms + ' ms, recorte ' + r.size + ')</div>' : (r.error ? '' : '<div style="color:#ffcf7a">No he encontrado una distancia en ese recorte. Fija un destino y mira hacia él, o ajusta la zona de lectura.</div>')) +
-    (r.texts && r.texts.length ? '<div class="sub" style="margin-top:6px">Texto leído: ' + r.texts.map(x => '«' + esc(x) + '»').join(' · ') + '</div>' : '');
+    (r.distancia ? '<div style="color:#8fe3b3;font-size:16px"><b>Distancia leída: ' + esc(r.text) + ' (' + esc(r.distancia) + ')</b> · ' + r.ms + ' ms · recorte ' + r.size + ' · desviación ' + r.worst + '</div>' : (r.error ? '' : '<div style="color:#ffcf7a">No he encontrado una distancia en ese recorte. Fija un destino en el mapa, mira hacia el marcador, y comprueba que el texto (por ejemplo 27.9Gm) cae dentro de la imagen; si no, ajusta la zona de lectura.</div>'));
 });
 on('login', 'change', e => patch({openAtLogin: e.target.checked}));
 on('url', 'change', e => patch({url: e.target.value.trim()}));
