@@ -33,68 +33,74 @@ function fmtTime(s) {
   return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0') : m + ':' + String(r).padStart(2, '0');
 }
 
+// Perfil de un salto cuántico (medido en un salto real): acelera, va a velocidad de crucero y frena con una deceleración casi constante
+// (v ≈ √(2·a·d), con a ≈ 7,6 Mm/s²). Mientras frena, el tiempo que falta es 2·d/v; en crucero, d/v + v/(2·a).
+const DECEL = 7600;                                       // km/s²
+
 class EtaTracker {
   constructor(opts) {
-    this.o = Object.assign({ windowMs: 14000, minPoints: 3, minSpanMs: 2500, minSpeedKmS: 1000, staleMs: 7000, arriveKm: 120, maxPoints: 10 }, opts || {});
+    this.o = Object.assign({ minSpeedKmS: 1000, staleMs: 7000, arriveKm: 120, maxPoints: 14, decel: DECEL }, opts || {});
     this.reset();
   }
-  reset() { this.pts = []; this.bad = 0; this.eta = null; this.lastAt = 0; this.speed = 0; this.calc = false; }
+  reset() { this.pts = []; this.bad = 0; this.lastAt = 0; this.res = null; }
   // Añade una lectura (tMs = reloj en ms, km = distancia). Devuelve true si se ha aceptado.
   add(tMs, km) {
     if (!(km > 0)) return false;
     const last = this.pts[this.pts.length - 1];
     if (last) {
-      const dt = (tMs - last.t) / 1000;
-      const expected = this.speed > 0 ? last.d - this.speed * dt : last.d;
-      const up = km > last.d * 1.02;                                                  // la distancia no puede subir durante el salto
-      const off = this.speed > 0 && Math.abs(km - expected) > Math.max(0.2 * last.d, 3000);   // lectura incoherente con el ritmo
+      const dt = (tMs - last.t) / 1000, sp = this.res && this.res.v ? this.res.v : 0;
+      const expected = sp > 0 ? last.d - sp * dt : last.d;
+      const up = km > last.d * 1.02 + 150;                                            // la distancia no puede subir durante el salto
+      const off = sp > 0 && Math.abs(km - expected) > Math.max(0.35 * last.d, 4000);  // lectura incoherente con el ritmo
       if (up || off) {
         this.bad += 1;
         if (this.bad < 3) return false;                                              // un fallo suelto: se ignora
-        this.pts = [];                                                               // tres seguidas: es otro salto, se empieza de cero
-        this.speed = 0; this.eta = null;
+        this.pts = []; this.res = null;                                              // tres seguidas: es otro salto, se empieza de cero
       }
     }
     this.bad = 0;
     this.pts.push({ t: tMs, d: km });
-    this.pts = this.pts.filter(p => tMs - p.t <= this.o.windowMs).slice(-this.o.maxPoints);
+    this.pts = this.pts.filter(p => tMs - p.t <= 16000).slice(-this.o.maxPoints);
     this.lastAt = tMs;
     this._fit(tMs);
     return true;
   }
+  _speed(pts) {                                           // pendiente de la distancia (km/s, positiva si te acercas) por mínimos cuadrados
+    const n = pts.length; if (n < 2) return null;
+    const t0 = pts[0].t; let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    pts.forEach(q => { const x = (q.t - t0) / 1000; sx += x; sy += q.d; sxx += x * x; sxy += x * q.d; });
+    const den = n * sxx - sx * sx; if (!den) return null;
+    return -(n * sxy - sx * sy) / den;
+  }
   _fit(tMs) {
-    const p = this.pts;
-    if (p.length < this.o.minPoints || p[p.length - 1].t - p[0].t < this.o.minSpanMs) return;
-    const n = p.length, t0 = p[0].t;
-    let sx = 0, sy = 0, sxx = 0, sxy = 0;
-    p.forEach(q => { const x = (q.t - t0) / 1000; sx += x; sy += q.d; sxx += x * x; sxy += x * q.d; });
-    const den = n * sxx - sx * sx;
-    if (!den) return;
-    const slope = (n * sxy - sx * sy) / den;                                          // km por segundo (negativa si se acerca)
-    const speed = -slope;
-    if (speed < this.o.minSpeedKmS) { this.speed = 0; this.eta = null; this.calc = false; return; }
-    this.speed = speed;
-    // ¿velocidad estable? mientras el motor acelera, el tiempo calculado sería muy optimista: se muestra "calculando…"
-    const h = Math.floor(n / 2), rate = a => (a[a.length - 1].d - a[0].d) / ((a[a.length - 1].t - a[0].t) / 1000);
-    const older = p.slice(0, h + 1), newer = p.slice(n - h - 1);
-    const s1 = -rate(older), s2 = -rate(newer);
-    if (n < 4 || !(s1 > 0) || s2 > s1 * 1.08) { this.calc = true; this.eta = null; return; }
-    this.calc = false;
-    const raw = p[p.length - 1].d / speed;
-    this.eta = this.eta == null ? raw : 0.5 * this.eta + 0.5 * raw;                  // suavizado
-    this.etaAt = tMs;
+    const p = this.pts, lastD = p[p.length - 1].d;
+    // ventana según la escala: en Gm la lectura tiene pocos decimales y hace falta mirar más atrás
+    const win = lastD >= 1e6 ? 12000 : lastD >= 2e4 ? 6500 : 4500;
+    const recent = p.filter(q => tMs - q.t <= win);
+    const span = recent.length ? recent[recent.length - 1].t - recent[0].t : 0;
+    if (recent.length < 3 || span < 2000) { this.res = recent.length >= 2 && span >= 1500 && this.res ? this.res : null; return; }
+    const v = this._speed(recent);
+    if (!(v >= this.o.minSpeedKmS)) { this.res = null; return; }
+    // ¿acelera, va en crucero o frena? se compara con la velocidad de la ventana anterior
+    const older = p.filter(q => tMs - q.t > win * 0.45 && tMs - q.t <= win * 1.6), vOld = older.length >= 3 ? this._speed(older) : null;
+    const A = this.o.decel, brakeDist = v * v / (2 * A);
+    let phase, eta;
+    if (lastD <= 1.4 * brakeDist) { phase = 'frena'; eta = 2 * lastD / v; }
+    else if (vOld == null || v > vOld * 1.12) { phase = 'acelera'; eta = null; }
+    else { phase = 'crucero'; eta = lastD / v + v / (2 * A); }
+    const prev = this.res && this.res.eta != null && eta != null ? this.res.eta - (tMs - this.res.at) / 1000 : null;
+    if (eta != null && prev != null && prev > 0) eta = 0.5 * eta + 0.5 * prev;       // suavizado
+    this.res = { v, phase, eta, at: tMs };
   }
   // Estado para mostrar en el momento "nowMs".
   state(nowMs) {
-    const last = this.pts[this.pts.length - 1];
-    if (!last || nowMs - this.lastAt > this.o.staleMs) return { active: false };
-    if (this.calc && this.speed) return { active: true, calculating: true, dist: fmtDistance(last.d) };
-    if (this.eta == null || !this.speed) return { active: false };
-    const since = (nowMs - this.etaAt) / 1000;
-    const left = this.eta - since;
-    const dist = Math.max(0, last.d - this.speed * (nowMs - last.t) / 1000);
-    if (dist <= this.o.arriveKm || left <= 0) return { active: false, arrived: true };
-    return { active: true, etaS: left, text: fmtTime(left), dist: fmtDistance(dist), speedMmS: this.speed / 1000 };
+    const last = this.pts[this.pts.length - 1], r = this.res;
+    if (!last || nowMs - this.lastAt > this.o.staleMs || !r) return { active: false };
+    if (last.d <= this.o.arriveKm) return { active: false, arrived: true };
+    if (r.eta == null) return { active: true, calculating: true, dist: fmtDistance(last.d) };
+    const left = r.eta - (nowMs - r.at) / 1000, dist = Math.max(0, last.d - r.v * (nowMs - last.t) / 1000);
+    if (left <= 0.4) return { active: false, arrived: true };
+    return { active: true, etaS: left, text: fmtTime(left), dist: fmtDistance(dist), speedMmS: r.v / 1000, phase: r.phase };
   }
 }
 module.exports = { parseDistance, fmtDistance, fmtTime, EtaTracker };
